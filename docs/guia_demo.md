@@ -19,6 +19,7 @@
 | ☐ | Agentes dev desplegados | `cd demo && databricks bundle summary -t dev -p fe-sandbox-bundles` |
 | ☐ | **Runner self-hosted encendido** (la enterprise de GitHub bloquea los runners hospedados) | `~/actions-runner/run.sh` en una terminal → debe decir *Listening for Jobs* |
 | ☐ | Último run de GitHub Actions en verde | Pestaña **Actions** del repo |
+| ☐ | **Agentes de prod borrados para el despliegue en vivo** (el supervisor se conserva) | Actions → *Preparar demo · Limpiar agentes de producción* → Run (ver 5.3) |
 | ☐ | Supervisor de prod en estado *Online* (tarda ~10 min la primera vez) | **Agents** → *Aurum · Agente Transversal [prod]* |
 | ☐ | Pestañas abiertas | Repo en GitHub, `demo/databricks.yml`, un agente dev y su par en prod, Actions |
 | ☐ | **No** estar en el grupo `bdg_pii_autorizados` (para que la cédula salga enmascarada) | `./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles estado` → *(ninguno)* |
@@ -301,6 +302,7 @@ Abre `.github/workflows/`:
 | `ci-validar.yml` | Cada Pull Request | `bundle validate --strict` para `dev`, `qa` y `prod`, e imprime a qué catálogo apunta cada agente |
 | `cd-desplegar.yml` | Push a `main` | Despliega a **QA** (datos Aurum) → corre los **benchmarks** (compuerta) |
 | `cd-desplegar.yml` | Tag `v*` (release) | QA + benchmarks → si pasan, **Producción** → crea o actualiza el **supervisor Aurum** |
+| `limpiar-prod.yml` | Manual | Borra los agentes de prod (preparación del despliegue en vivo) |
 
 **Flujo en vivo** (≈5 min, con el pipeline real):
 
@@ -323,6 +325,52 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 - **¿Dónde corre el pipeline?** Los jobs usan `runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}`. En esta demo corren en un **runner self-hosted** (`fevm-setup/scripts/03_configurar_runner.sh`), igual que un banco que ejecuta sus runners o agentes dentro de su propia red. Sin la variable `RUNNER`, usan los runners hospedados de GitHub.
 
 📚 [CI/CD en Databricks](https://docs.databricks.com/aws/en/dev-tools/ci-cd/) · [Bundles en CI/CD](https://docs.databricks.com/aws/en/dev-tools/bundles/ci-cd-bundles) · [GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/ci-cd/github) · [Acción `databricks/setup-cli`](https://github.com/databricks/setup-cli) · [Environments de GitHub](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)
+
+### 5.3 Despliegue a producción EN VIVO (≈5 min)
+
+> Momento central de la sesión: el cliente ve cómo los agentes salen a producción, contra los datos de Aurum,
+> sin que nadie toque el workspace. Lo despliega el pipeline, como el service principal.
+
+**Tiempos medidos** (releases `v1.0.0` y `v1.0.1`):
+
+| Etapa | Tiempo |
+|---|---|
+| QA: deploy | ~6 s |
+| QA: benchmarks (24 preguntas, compuerta) | ~105 s |
+| (Si el repo tiene aprobación manual) tu clic en **Approve** | lo que tardes |
+| Prod: deploy de los 3 agentes | ~7 s |
+| Prod: reconectar el supervisor Aurum | ~15 s |
+| **Total** | **≈ 3 min** (+10–30 s de cola con runners de GitHub) |
+
+**Preparación, 30 minutos antes de la sesión:**
+
+1. **Borra los agentes de prod** (no el supervisor): en GitHub → **Actions** → *Preparar demo · Limpiar agentes de producción* → **Run workflow** → escribe `prod` → **Run**. Tarda ~30 s. Con eso, en vivo se ve la *primera* salida a producción.
+   - ⚠️ **No borres el supervisor `Aurum · Agente Transversal [prod]`.** Si se crea desde cero, su endpoint tarda ~10 min en quedar en línea.
+2. Confirma en el workspace → **Genie** que solo quedan los agentes `[dev …]` y `[QA]`.
+3. Si usas el runner self-hosted, déjalo encendido (`~/actions-runner/run.sh`).
+4. En VS Code, abre una terminal en `~/code/bundles_ai` y ejecuta `git checkout main && git pull`.
+5. Define el número de versión que vas a usar: el siguiente al último tag. Para verlo: `git tag --sort=-v:refname | head -1`.
+
+**En vivo:**
+
+| # | Qué haces | Qué dices |
+|---|---|---|
+| 1 | Muestra **Genie** en el workspace: no hay agentes de producción | "Hoy estos agentes solo existen en desarrollo y QA." |
+| 2 | En la terminal: `git tag -a v1.1.0 -m "Salida a producción con datos Aurum"` y luego `git push origin v1.1.0` | "Una versión en Git es lo único que dispara la promoción." |
+| 3 | En GitHub → **Actions**, abre el run del tag. O en la terminal: `gh run watch` | "El pipeline corre como el service principal, no como yo." |
+| 4 | **(~2 min)** Mientras corren los benchmarks de QA, explica la compuerta. Abre `demo/scripts/ejecutar_benchmarks.py` o la tabla en el **Summary** del run | "Si un agente baja del 75 %, esto se detiene y nada llega al negocio." |
+| 5 | *(Solo si el environment `produccion` tiene aprobación)* **Review deployments → Approve** | "La salida a producción requiere una aprobación explícita." |
+| 6 | **(~25 s)** El job de prod despliega los agentes y reconecta el supervisor | "Los IDs de producción se resuelven solos; el supervisor ya apunta a ellos." |
+| 7 | En el **Summary** del run, haz clic en los links *Agentes en producción* | — |
+| 8 | En el agente de prod, pregunta *¿Cuál es el índice de morosidad por producto?* y muestra que el SQL lee **`bdg_aurum`** | "Misma definición que en dev; otros datos, ya gobernados." |
+| 9 | En **Agents → Aurum · Agente Transversal [prod]**, haz la pregunta multi-dominio de la sección 7 | — |
+
+**Si algo falla en vivo:**
+- **El run queda en *Queued*:** no hay runner disponible. Enciende `~/actions-runner/run.sh` o revisa la variable `RUNNER`.
+- **Falla la compuerta de benchmarks:** ¡es una buena demo! Muestra la tabla en el Summary: la regresión no llegó a producción.
+- **Plan B sin pipeline:** muestra el run exitoso de `v1.0.1` en Actions y los agentes en el workspace.
+- **No reutilices un tag.** Si necesitas repetir, usa el siguiente número (`v1.1.1`).
+
 
 ---
 
@@ -429,7 +477,8 @@ bundles_ai/
 │       └── desplegar_supervisor.py  #   supervisor Aurum (paso fuera del bundle)
 ├── .github/workflows/               # CI/CD (GitHub exige que esté en la raíz)
 │   ├── ci-validar.yml
-│   └── cd-desplegar.yml
+│   ├── cd-desplegar.yml
+│   └── limpiar-prod.yml             #   preparar el despliegue a prod en vivo
 └── docs/guia_demo.md                # esta guía
 ```
 
