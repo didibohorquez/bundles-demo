@@ -23,7 +23,7 @@ databricks auth login --host https://<workspace> --profile <perfil>
 Esto crea los datos, configura el service principal y los secretos de GitHub, y despliega la demo en `dev`.
 Después, un push a `main` despliega a QA, y un tag `v*` promueve a producción.
 
-> Si tu GitHub Enterprise bloquea los runners hospedados (como pasa con las cuentas `_data`),
+> Si tu GitHub Enterprise bloquea los runners hospedados (como pasa con las cuentas EMU de empresa),
 > registra un runner propio con `./fevm-setup/scripts/03_configurar_runner.sh <owner>/bundles_ai`
 > y arráncalo con `~/actions-runner/run.sh` antes de hacer push.
 

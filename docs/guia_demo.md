@@ -1,7 +1,7 @@
 # Guía de la demo: agentes de analítica del Banco, de desarrollo a producción con CI/CD
 
 **Sesión:** 23 de diciembre, 10:00–12:00 · **Audiencia:** equipo de analítica del Banco + NTT Data
-**Workspace de la demo:** `https://fe-sandbox-bundles.cloud.databricks.com` · **Repo:** `bundles_ai`
+**Workspace de la demo:** `https://fe-sandbox-bundles.cloud.databricks.com` · **Repo:** [`didibohorquez/bundles-demo`](https://github.com/didibohorquez/bundles-demo)
 
 > **Mensaje central:** *el agente es código; el ambiente es configuración.*
 > La misma definición de los agentes (instrucciones, SQL de ejemplo, uniones y benchmarks) se
@@ -17,7 +17,7 @@
 | ☐ | Login al workspace | `databricks auth login --host https://fe-sandbox-bundles.cloud.databricks.com --profile fe-sandbox-bundles` |
 | ☐ | Datos listos (`bdg_dev`, `bdg_aurum`) | Catalog Explorer → buscar `bdg_` |
 | ☐ | Agentes dev desplegados | `cd demo && databricks bundle summary -t dev -p fe-sandbox-bundles` |
-| ☐ | **Runner self-hosted encendido** (la enterprise de GitHub bloquea los runners hospedados) | `~/actions-runner/run.sh` en una terminal → debe decir *Listening for Jobs* |
+| ☐ | (Solo si usas un repo sin runners de GitHub) Runner self-hosted encendido | `~/actions-runner/run.sh`. El repo `didibohorquez/bundles-demo` usa los runners de GitHub: no hace falta |
 | ☐ | Último run de GitHub Actions en verde | Pestaña **Actions** del repo |
 | ☐ | **Agentes de prod borrados para el despliegue en vivo** (el supervisor se conserva) | Actions → *Preparar demo · Limpiar agentes de producción* → Run (ver 5.3) |
 | ☐ | Supervisor de prod en estado *Online* (tarda ~10 min la primera vez) | **Agents** → *Aurum · Agente Transversal [prod]* |
@@ -29,7 +29,7 @@
 
 ```bash
 databricks auth login --host https://<nuevo-workspace> --profile <perfil>
-./fevm-setup/scripts/00_desplegar_todo.sh <perfil> <owner>/bundles_ai
+./fevm-setup/scripts/00_desplegar_todo.sh <perfil> <owner>/<repo>
 ```
 
 ## Recursos desplegados en `fe-sandbox-bundles` (al 22/12/2026)
@@ -41,9 +41,11 @@ databricks auth login --host https://<nuevo-workspace> --profile <perfil>
 | Tarjetas | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716c918a5a805d6861f0daad6?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe068169173bbd7c71b9dc2d273c?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f091881855cf409a6cd0c8b?o=7474660413514645) |
 | **Supervisor Aurum** | `mas-1f8c1f93-endpoint` | (no aplica) | `mas-5ae9a87e-endpoint` |
 
+> **Producción se despliega en vivo** (sección 5.3). Antes de la sesión los agentes de prod no existen, y cada despliegue les da IDs nuevos. Los links de prod se toman del **Summary** del run en GitHub Actions. El supervisor de prod se conserva y se reconecta solo.
+
 - **Supervisores:** menú **Agents** → *Aurum · Agente Transversal [dev]* / *[prod]*.
 - **Job de datos:** Jobs → *BdG Demo · Preparar datos (dev + Aurum)*.
-- **Pipeline:** pestaña **Actions** del repo. El run del tag `v1.0.0` muestra QA → benchmarks 24/24 → producción → supervisor.
+- **Pipeline:** pestaña **Actions** de [`didibohorquez/bundles-demo`](https://github.com/didibohorquez/bundles-demo/actions).
 - **Respuesta verificada del supervisor de prod** a *"¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en las transacciones internacionales con tarjeta?"*: consulta a `agente_riesgo_credito` y a `agente_tarjetas`, y combina las respuestas.
 
 > Si redesplegas en otro workspace, los IDs cambian. Obtén los nuevos con `databricks bundle summary -t <target>`.
@@ -320,9 +322,9 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 
 - **Versionado.** Cada versión en producción corresponde a un tag de Git. Para volver atrás: `git revert` o un nuevo tag sobre una versión anterior, y el pipeline redespliega.
 - **Promoción.** El mismo commit pasa por QA y por producción; solo cambia `-t qa` / `-t prod`.
-- **Aprobación manual.** Con GitHub Enterprise o repos públicos, el environment `produccion` admite *required reviewers*. En Azure DevOps se usan *approvals* en el environment. En este sandbox, la compuerta es el **tag de release**.
+- **Aprobación manual.** El environment `produccion` tiene *required reviewers*: el job de prod espera a que alguien apruebe en **Review deployments**. En Azure DevOps el equivalente son los *approvals* del environment.
 - **Funciona igual en Azure DevOps.** Solo cambia la sintaxis del YAML del pipeline.
-- **¿Dónde corre el pipeline?** Los jobs usan `runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}`. En esta demo corren en un **runner self-hosted** (`fevm-setup/scripts/03_configurar_runner.sh`), igual que un banco que ejecuta sus runners o agentes dentro de su propia red. Sin la variable `RUNNER`, usan los runners hospedados de GitHub.
+- **¿Dónde corre el pipeline?** Los jobs usan `runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}`. En `bundles-demo` corren en los runners de GitHub. Si un banco necesita runners dentro de su red, se define la variable `RUNNER` y se registra un runner propio (`fevm-setup/scripts/03_configurar_runner.sh`).
 
 📚 [CI/CD en Databricks](https://docs.databricks.com/aws/en/dev-tools/ci-cd/) · [Bundles en CI/CD](https://docs.databricks.com/aws/en/dev-tools/bundles/ci-cd-bundles) · [GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/ci-cd/github) · [Acción `databricks/setup-cli`](https://github.com/databricks/setup-cli) · [Environments de GitHub](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)
 
@@ -357,18 +359,18 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 |---|---|---|
 | 1 | Muestra **Genie** en el workspace: no hay agentes de producción | "Hoy estos agentes solo existen en desarrollo y QA." |
 | 2 | En la terminal: `git tag -a v1.1.0 -m "Salida a producción con datos Aurum"` y luego `git push origin v1.1.0` | "Una versión en Git es lo único que dispara la promoción." |
-| 3 | En GitHub → **Actions**, abre el run del tag. O en la terminal: `gh run watch` | "El pipeline corre como el service principal, no como yo." |
+| 3 | En GitHub → [**Actions**](https://github.com/didibohorquez/bundles-demo/actions), abre el run del tag. O en la terminal: `gh run watch -R didibohorquez/bundles-demo` | "El pipeline corre como el service principal, no como yo." |
 | 4 | **(~2 min)** Mientras corren los benchmarks de QA, explica la compuerta. Abre `demo/scripts/ejecutar_benchmarks.py` o la tabla en el **Summary** del run | "Si un agente baja del 75 %, esto se detiene y nada llega al negocio." |
-| 5 | *(Solo si el environment `produccion` tiene aprobación)* **Review deployments → Approve** | "La salida a producción requiere una aprobación explícita." |
+| 5 | El run se detiene en *Waiting*: **Review deployments → marca `produccion` → Approve and deploy** | "La salida a producción requiere una aprobación explícita." |
 | 6 | **(~25 s)** El job de prod despliega los agentes y reconecta el supervisor | "Los IDs de producción se resuelven solos; el supervisor ya apunta a ellos." |
 | 7 | En el **Summary** del run, haz clic en los links *Agentes en producción* | — |
 | 8 | En el agente de prod, pregunta *¿Cuál es el índice de morosidad por producto?* y muestra que el SQL lee **`bdg_aurum`** | "Misma definición que en dev; otros datos, ya gobernados." |
 | 9 | En **Agents → Aurum · Agente Transversal [prod]**, haz la pregunta multi-dominio de la sección 7 | — |
 
 **Si algo falla en vivo:**
-- **El run queda en *Queued*:** no hay runner disponible. Enciende `~/actions-runner/run.sh` o revisa la variable `RUNNER`.
+- **El run queda en *Queued* más de 1 min:** revisa en GitHub que el repo no tenga la variable `RUNNER` (Settings → Secrets and variables → Actions → Variables).
 - **Falla la compuerta de benchmarks:** ¡es una buena demo! Muestra la tabla en el Summary: la regresión no llegó a producción.
-- **Plan B sin pipeline:** muestra el run exitoso de `v1.0.1` en Actions y los agentes en el workspace.
+- **Plan B sin pipeline:** muestra el run de prueba exitoso en Actions y despliega prod desde tu terminal con `databricks bundle deploy -t prod -p fe-sandbox-bundles`. Ojo: queda a tu nombre, no del service principal.
 - **No reutilices un tag.** Si necesitas repetir, usa el siguiente número (`v1.1.1`).
 
 
