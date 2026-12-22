@@ -1,7 +1,7 @@
 # Guía de la demo: agentes de analítica del Banco, de desarrollo a producción con CI/CD
 
 **Sesión:** 23 de diciembre, 10:00–12:00 · **Audiencia:** equipo de analítica del Banco + NTT Data
-**Workspace de la demo:** `https://fe-sandbox-bundles.cloud.databricks.com` · **Repo:** [`didibohorquez/bundles-demo`](https://github.com/didibohorquez/bundles-demo)
+**Workspace de la demo:** `https://dbc-c96f9765-114b.cloud.databricks.com` (Free Edition, perfil CLI `free-edition`) · **Repo:** [`didibohorquez/bundles-demo`](https://github.com/didibohorquez/bundles-demo)
 
 > **Mensaje central:** *el agente es código; el ambiente es configuración.*
 > La misma definición de los agentes (instrucciones, SQL de ejemplo, uniones y benchmarks) se
@@ -14,16 +14,15 @@
 
 | ✔ | Qué | Cómo |
 |---|---|---|
-| ☐ | Login al workspace | `databricks auth login --host https://fe-sandbox-bundles.cloud.databricks.com --profile fe-sandbox-bundles` |
+| ☐ | Login al workspace | `databricks auth login --host https://dbc-c96f9765-114b.cloud.databricks.com --profile free-edition` |
 | ☐ | Datos listos (`bdg_dev`, `bdg_aurum`) | Catalog Explorer → buscar `bdg_` |
-| ☐ | Agentes dev desplegados | `cd demo && databricks bundle summary -t dev -p fe-sandbox-bundles` |
+| ☐ | Agentes dev desplegados | `cd demo && databricks bundle summary -t dev -p free-edition` |
 | ☐ | (Solo si usas un repo sin runners de GitHub) Runner self-hosted encendido | `~/actions-runner/run.sh`. El repo `didibohorquez/bundles-demo` usa los runners de GitHub: no hace falta |
 | ☐ | Último run de GitHub Actions en verde | Pestaña **Actions** del repo |
 | ☐ | **Agentes de prod borrados para el despliegue en vivo** (el supervisor se conserva) | Actions → *Preparar demo · Limpiar agentes de producción* → Run (ver 5.3) |
-| ☐ | Supervisor de prod en estado *Online* (tarda ~10 min la primera vez) | **Agents** → *Aurum · Agente Transversal [prod]* |
+| ☐ | (Opcional) Preview **Subagents in Genie Agents** disponible, para crear Aurum en vivo (7.2) | Settings → **Previews** |
 | ☐ | Pestañas abiertas | Repo en GitHub, `demo/databricks.yml`, un agente dev y su par en prod, Actions |
-| ☐ | **No** estar en el grupo `bdg_pii_autorizados` (para que la cédula salga enmascarada) | `./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles estado` → *(ninguno)* |
-| ☐ | (Opcional) Preview **Subagents in Genie Agents** activado | Admin → **Previews** |
+| ☐ | **No** estar en el grupo `bdg_pii_autorizados` (para que la cédula salga enmascarada) | `./fevm-setup/scripts/04_acceso_pii.sh free-edition estado` → *(ninguno)* |
 
 **Redesplegar todo en un FEVM nuevo** (≈10 min):
 
@@ -32,23 +31,23 @@ databricks auth login --host https://<nuevo-workspace> --profile <perfil>
 ./fevm-setup/scripts/00_desplegar_todo.sh <perfil> <owner>/<repo>
 ```
 
-## Recursos desplegados en `fe-sandbox-bundles` (al 22/12/2026)
+## Recursos desplegados en Free Edition (al 22/12/2026)
 
 | Agente | Dev (`bdg_dev`) | QA (`bdg_aurum`) | Producción (`bdg_aurum`) |
 |---|---|---|---|
-| Riesgo de Crédito | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716cb10d694b2e4106a044164?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe068169184991bb6964d755e616?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f0b1f73a6934504ed5ba714?o=7474660413514645) |
-| Captaciones | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716cb12aaa1c828d68e2bbf5d?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe06816916e6a7c15068919f3740?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f091444a58facf65bd41fb8?o=7474660413514645) |
-| Tarjetas | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716c918a5a805d6861f0daad6?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe068169173bbd7c71b9dc2d273c?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f091881855cf409a6cd0c8b?o=7474660413514645) |
-| **Supervisor Aurum** | `mas-1f8c1f93-endpoint` | (no aplica) | `mas-5ae9a87e-endpoint` |
+| Riesgo de Crédito | [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/genie/rooms/01f1fe2e2e3815f590f33d42f7aa9ee1?o=7474656710801524) | [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/genie/rooms/01f1fe2e8b271356a404d2e37b53e61e?o=7474656710801524) | **se despliega en vivo** |
+| Captaciones | [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/genie/rooms/01f1fe2e2e3912369575031449300b84?o=7474656710801524) | [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/genie/rooms/01f1fe2e8b27151195fe30f96240c9d6?o=7474656710801524) | **se despliega en vivo** |
+| Tarjetas | [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/genie/rooms/01f1fe2e2e381d9f8bc5bc0cb17ab2e3?o=7474656710801524) | [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/genie/rooms/01f1fe2e8b261e98a4c994b466085ada?o=7474656710801524) | **se despliega en vivo** |
+| **Aurum (supervisor)** | — | — | Genie Agent con subagentes, creado en la UI después del despliegue en vivo (sección 7) |
 
-> **Producción se despliega en vivo** (sección 5.3). Antes de la sesión los agentes de prod no existen, y cada despliegue les da IDs nuevos. Los links de prod se toman del **Summary** del run en GitHub Actions. El supervisor de prod se conserva y se reconecta solo.
-
-- **Supervisores:** menú **Agents** → *Aurum · Agente Transversal [dev]* / *[prod]*.
+- **Producción se despliega en vivo** (sección 5.3). Antes de la sesión los agentes de prod no existen, y cada despliegue les da IDs nuevos. Los links de prod salen del **Summary** del run en GitHub Actions.
+- **Pipeline:** [Actions de `didibohorquez/bundles-demo`](https://github.com/didibohorquez/bundles-demo/actions). Corre en los runners de GitHub: Free Edition no tiene IP access list.
 - **Job de datos:** Jobs → *BdG Demo · Preparar datos (dev + Aurum)*.
-- **Pipeline:** pestaña **Actions** de [`didibohorquez/bundles-demo`](https://github.com/didibohorquez/bundles-demo/actions).
-- **Respuesta verificada del supervisor de prod** a *"¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en las transacciones internacionales con tarjeta?"*: consulta a `agente_riesgo_credito` y a `agente_tarjetas`, y combina las respuestas.
+- **Notebook del presentador:** [abrir](https://dbc-c96f9765-114b.cloud.databricks.com/editor/notebooks/116009554196423?o=7474656710801524).
+- **Ensayo hecho el 22/12:** QA 23/24 → aprobación manual → prod (3 agentes) → limpieza de prod. Todo en verde.
+- **Respaldo (requiere VPN):** `fe-sandbox-bundles` mantiene la versión anterior con el **Supervisor Agent de Agent Bricks** funcionando (dev y prod). Sirve si quieres mostrar la sección 7.1.
 
-> Si redesplegas en otro workspace, los IDs cambian. Obtén los nuevos con `databricks bundle summary -t <target>`.
+> **Free Edition y Supervisor Agent:** en este workspace ya no se pueden crear Supervisor Agents de Agent Bricks (*"legacy feature… use Genie Agents instead"*). El pipeline omite ese paso con una advertencia, sin fallar. El reemplazo son los **subagentes de Genie Agents** (sección 7.2).
 
 ---
 
@@ -62,7 +61,7 @@ databricks auth login --host https://<nuevo-workspace> --profile <perfil>
 | 10:55 | 4. Demo 2: pruebas de regresión con benchmarks | **Demo** |
 | 11:15 | 5. Demo 3: CI/CD y la identidad de despliegue (service principal) | **Demo** |
 | 11:35 | 6. Bundles vs. Terraform: quién automatiza qué | Pizarra |
-| 11:45 | 7. Aurum como supervisor de los agentes del Banco (nice-to-have) | **Demo** |
+| 11:45 | 7. Aurum como supervisor de los agentes del Banco: Genie Agents con subagentes (nice-to-have) | **Demo** |
 | 11:55 | 8. Próximos pasos | Conversación |
 
 ---
@@ -147,7 +146,7 @@ Muestra el SQL generado y que lee de **`bdg_dev.banca.creditos`**.
 Cuenta cómo un agente que el Banco ya construyó en la UI se convierte en código:
 
 ```bash
-databricks bundle generate genie-space --existing-space-id <ID> -p fe-sandbox-bundles
+databricks bundle generate genie-space --existing-space-id <ID> -p free-edition
 ```
 
 Este comando escribe el recurso YAML y el archivo `.geniespace.json`. Es el camino para "rescatar" los agentes actuales del Banco.
@@ -184,9 +183,9 @@ Valida contra producción y muestra a qué tablas apuntará el agente **sin desp
 
 ```bash
 cd demo
-databricks bundle validate -t prod -p fe-sandbox-bundles
+databricks bundle validate -t prod -p free-edition
 
-databricks bundle validate -t prod -p fe-sandbox-bundles -o json \
+databricks bundle validate -t prod -p free-edition -o json \
   | jq -r '.resources.genie_spaces[] | "\(.title) -> \(.serialized_space|fromjson|[.data_sources.tables[].identifier]|join(", "))"'
 ```
 
@@ -195,8 +194,8 @@ Repite con `-t dev` y compara la salida: misma definición, distinto catálogo.
 Despliega en vivo a `dev`. Es rápido e idempotente: si no hay cambios, no cambia nada.
 
 ```bash
-databricks bundle deploy -t dev -p fe-sandbox-bundles
-databricks bundle summary -t dev -p fe-sandbox-bundles
+databricks bundle deploy -t dev -p free-edition
+databricks bundle summary -t dev -p free-edition
 ```
 
 Después abre el mismo agente en **producción** y haz la misma pregunta:
@@ -207,13 +206,13 @@ Después abre el mismo agente en **producción** y haz la misma pregunta:
   1. Pregunta: *"Muéstrame la identificación y el nombre de 5 clientes"*. La cédula sale **enmascarada** (`*******123`), aunque seas admin. La máscara de Unity Catalog solo muestra la cédula completa a los miembros del grupo `bdg_pii_autorizados`, que empieza vacío.
   2. Agrégate al grupo: **Settings → Identity and access → Groups → `bdg_pii_autorizados` → Add members**. O en una terminal:
      ```bash
-     ./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles agregar
+     ./fevm-setup/scripts/04_acceso_pii.sh free-edition agregar
      ```
   3. ⏱️ **El cambio tarda ~1–2 minutos** en aplicarse en el warehouse (medido: 90 s). Usa ese tiempo para explicar la función de máscara en Catalog Explorer (`bdg_aurum.banca.clientes` → columna `identificacion` → *Column mask*).
   4. Repite la pregunta en el **mismo** agente, en una conversación nueva: ahora la cédula sale completa. El agente no cambió; cambió la identidad.
   5. Quítate del grupo al terminar (`... quitar`) para dejar la demo lista para la próxima vez.
 
-  > Para verificar desde la terminal: `./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles estado`.
+  > Para verificar desde la terminal: `./fevm-setup/scripts/04_acceso_pii.sh free-edition estado`.
   >
   > En el cliente, `bdg_pii_autorizados` sería un grupo de cuenta (por ejemplo, sincronizado desde Entra ID) y la máscara usaría `is_account_group_member(...)`.
 
@@ -233,7 +232,7 @@ En el agente → **Benchmarks**: muestra las 8 preguntas, ejecútalas y abre una
 
 ```bash
 cd demo
-python3 scripts/ejecutar_benchmarks.py --target dev --profile fe-sandbox-bundles --umbral 0.75
+python3 scripts/ejecutar_benchmarks.py --target dev --profile free-edition --umbral 0.75
 ```
 
 Salida esperada:
@@ -341,13 +340,13 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 | QA: benchmarks (24 preguntas, compuerta) | ~105 s |
 | (Si el repo tiene aprobación manual) tu clic en **Approve** | lo que tardes |
 | Prod: deploy de los 3 agentes | ~7 s |
-| Prod: reconectar el supervisor Aurum | ~15 s |
+| Prod: paso del supervisor (se omite en Free Edition) | ~5 s |
 | **Total** | **≈ 3 min** (+10–30 s de cola con runners de GitHub) |
 
 **Preparación, 30 minutos antes de la sesión:**
 
-1. **Borra los agentes de prod** (no el supervisor): en GitHub → **Actions** → *Preparar demo · Limpiar agentes de producción* → **Run workflow** → escribe `prod` → **Run**. Tarda ~30 s. Con eso, en vivo se ve la *primera* salida a producción.
-   - ⚠️ **No borres el supervisor `Aurum · Agente Transversal [prod]`.** Si se crea desde cero, su endpoint tarda ~10 min en quedar en línea.
+1. **Borra los agentes de prod**: en GitHub → **Actions** → *Preparar demo · Limpiar agentes de producción* → **Run workflow** → escribe `prod` → **Run**. Tarda ~30 s. Con eso, en vivo se ve la *primera* salida a producción.
+   - ✅ Ya quedó hecho el 22/12 después del ensayo. Solo repítelo si vuelves a desplegar prod antes de la sesión.
 2. Confirma en el workspace → **Genie** que solo quedan los agentes `[dev …]` y `[QA]`.
 3. Si usas el runner self-hosted, déjalo encendido (`~/actions-runner/run.sh`).
 4. En VS Code, abre una terminal en `~/code/bundles_ai` y ejecuta `git checkout main && git pull`.
@@ -362,15 +361,15 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 | 3 | En GitHub → [**Actions**](https://github.com/didibohorquez/bundles-demo/actions), abre el run del tag. O en la terminal: `gh run watch -R didibohorquez/bundles-demo` | "El pipeline corre como el service principal, no como yo." |
 | 4 | **(~2 min)** Mientras corren los benchmarks de QA, explica la compuerta. Abre `demo/scripts/ejecutar_benchmarks.py` o la tabla en el **Summary** del run | "Si un agente baja del 75 %, esto se detiene y nada llega al negocio." |
 | 5 | El run se detiene en *Waiting*: **Review deployments → marca `produccion` → Approve and deploy** | "La salida a producción requiere una aprobación explícita." |
-| 6 | **(~25 s)** El job de prod despliega los agentes y reconecta el supervisor | "Los IDs de producción se resuelven solos; el supervisor ya apunta a ellos." |
+| 6 | **(~25 s)** El job de prod despliega los agentes | "Los agentes de producción quedan a nombre del service principal; el negocio tiene `CAN_RUN`." |
 | 7 | En el **Summary** del run, haz clic en los links *Agentes en producción* | — |
 | 8 | En el agente de prod, pregunta *¿Cuál es el índice de morosidad por producto?* y muestra que el SQL lee **`bdg_aurum`** | "Misma definición que en dev; otros datos, ya gobernados." |
-| 9 | En **Agents → Aurum · Agente Transversal [prod]**, haz la pregunta multi-dominio de la sección 7 | — |
+| 9 | Pasa a la sección 7: crea **Aurum** con los 3 agentes de prod como subagentes | "Ahora Aurum orquesta los agentes del Banco, ya en producción." |
 
 **Si algo falla en vivo:**
 - **El run queda en *Queued* más de 1 min:** revisa en GitHub que el repo no tenga la variable `RUNNER` (Settings → Secrets and variables → Actions → Variables).
 - **Falla la compuerta de benchmarks:** ¡es una buena demo! Muestra la tabla en el Summary: la regresión no llegó a producción.
-- **Plan B sin pipeline:** muestra el run de prueba exitoso en Actions y despliega prod desde tu terminal con `databricks bundle deploy -t prod -p fe-sandbox-bundles`. Ojo: queda a tu nombre, no del service principal.
+- **Plan B sin pipeline:** muestra el run de prueba exitoso en Actions y despliega prod desde tu terminal con `databricks bundle deploy -t prod -p free-edition`. Ojo: queda a tu nombre, no del service principal. Después bórralo con `databricks bundle destroy -t prod -p free-edition`.
 - **No reutilices un tag.** Si necesitas repetir, usa el siguiente número (`v1.1.1`).
 
 
@@ -403,36 +402,42 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 
 Hay dos formas de orquestar agentes, y conviene mostrar ambas.
 
-### 7.1 Supervisor Agent (Agent Bricks), desplegado por el pipeline
+### 7.1 Aurum como Genie Agent con subagentes (Beta), en vivo en Free Edition
 
-- **Qué es:** *Aurum · Agente Transversal [prod]* (en **Agents**), con tres subagentes de tipo Genie.
-- **Cómo se despliega:** `demo/scripts/desplegar_supervisor.py` corre **después** del `bundle deploy`.
-  1. Lee los IDs de los agentes Genie **de ese ambiente** desde `bundle summary`.
-  2. Crea el supervisor o actualiza sus instrucciones.
-  3. Reconecta los subagentes.
-  4. Da `CAN_QUERY` al grupo de negocio sobre el endpoint del supervisor.
-- **Prueba en el chat del supervisor** una pregunta que cruza dominios:
-  > *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en tarjetas en el banco?*
+Lo que el Banco mencionó: *"lo que era Supervisor Agent en Agent Bricks ahora está como Beta en Genie Agents"*. Es justo lo que pasa en este workspace: Agent Bricks ya no permite crear supervisores nuevos.
 
-  El supervisor consulta al agente de riesgo y al de tarjetas, y combina las respuestas.
+- **Requisito:** la preview **Subagents in Genie Agents** activada (Settings → **Previews**).
+- **Pasos en vivo** (≈3 min, justo después del despliegue a prod de la sección 5.3):
+  1. **Genie → New** → nombre: `Aurum · Agente Transversal`.
+  2. **Configure → Data → Add → Genie Agent** y agrega los 3 agentes **de producción** (sin prefijo).
+  3. Escribe la **Guidance** de cada subagente:
+     - Riesgo de Crédito: *"Pregúntale sobre cartera, mora, índice de morosidad, castigos y calificación de riesgo."*
+     - Captaciones: *"Pregúntale sobre cuentas de ahorro, corrientes, depósitos a plazo, saldos y aperturas."*
+     - Tarjetas: *"Pregúntale sobre consumos, comercios, cupo, ticket promedio y fraude."*
+  4. **En modo Agent**, pregunta:
+     > *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en las transacciones internacionales con tarjeta?*
 
-  Resultado verificado contra SQL directo. **Haz la misma pregunta al supervisor de dev y al de prod**: misma definición, distintos datos.
+     Aurum consulta al agente de riesgo y al de tarjetas, y combina las respuestas.
+
+  Valores esperados, verificados con SQL directo (los datos son deterministas, iguales en cualquier workspace):
 
   | | Dev (`bdg_dev`) | Prod (`bdg_aurum`) |
   |---|---|---|
   | Provincia con mayor cartera vencida | Guayas: USD 4.089.984,83 | Guayas: USD 37.966.274,15 |
   | Tasa de fraude internacional | 2,04 % | 2,18 % |
-- **Mensaje:** los IDs de los subagentes cambian por ambiente. Por eso el pipeline **los resuelve en tiempo de despliegue**. Así el supervisor de prod siempre apunta a los agentes de prod.
+- **Detalles:** funciona en **modo Agent** (no en Chat). Admite hasta 50 subagentes y 5 niveles de profundidad.
+- **Mensaje (honesto) sobre CI/CD:** a la fecha los subagentes **no son parte de la API** de definición de Genie Agents. Lo probé: el campo se ignora. Así que el supervisor todavía se arma en la UI. Los agentes especialistas sí están 100 % en código; cuando los subagentes lleguen a la API, entran al mismo bundle.
 
-### 7.2 Subagentes en Genie Agents (Beta)
+### 7.2 Supervisor Agent (Agent Bricks), como código: solo en el respaldo
 
-- **Requisito:** un admin activa **Subagents in Genie Agents** en **Previews**.
-- **Pasos:**
-  1. Crea un Genie Agent "Aurum".
-  2. Ve a **Configure → Data → Add → Genie Agent** y agrega los 3 agentes de producción.
-  3. Escribe la *Guidance* de cada uno. Por ejemplo: "Pregúntale sobre mora y cartera; no sobre tarjetas".
-- **Funciona en modo Agent** (no en Chat). Admite hasta 50 subagentes y 5 niveles de profundidad.
-- **Estado actual:** a la fecha, los subagentes no forman parte del formato `serialized_space` de la API, así que se configuran en la UI. Cuando estén en la API, entrarán al mismo bundle.
+- En **`fe-sandbox-bundles`** (requiere VPN), `demo/scripts/desplegar_supervisor.py` crea *Aurum · Agente Transversal [prod]* desde el pipeline.
+  1. Lee los IDs de los agentes Genie del ambiente desde `bundle summary`.
+  2. Crea o actualiza el supervisor.
+  3. Reconecta los subagentes.
+  4. Da `CAN_QUERY` al grupo de negocio.
+- **Mensaje:** los IDs de los subagentes cambian por ambiente; por eso el pipeline los resuelve en tiempo de despliegue.
+- En Free Edition el script detecta que la función es *legacy* y se omite sin fallar.
+- **Nota para el Banco:** si su cuenta todavía permite Supervisor Agents, este es el camino *as-code* hoy. Si no, el camino es Genie Agents con subagentes (7.1).
 
 📚 [Supervisor Agent (Agent Bricks)](https://docs.databricks.com/aws/en/generative-ai/agent-bricks/multi-agent-supervisor) · [Subagentes en Genie Agents](https://docs.databricks.com/aws/en/genie-agents/set-up#subagents) · [Cómo funcionan los subagentes](https://docs.databricks.com/aws/en/genie-agents/concepts#subagents)
 
@@ -487,7 +492,7 @@ bundles_ai/
 ## Anexo B: comandos de referencia rápida
 
 ```bash
-P=fe-sandbox-bundles
+P=free-edition
 cd demo
 databricks bundle validate -t dev -p $P            # validar
 databricks bundle deploy   -t dev -p $P            # desplegar
@@ -504,9 +509,9 @@ databricks bundle destroy  -t dev -p $P            # limpiar (pide confirmación
 > `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` y `DATABRICKS_CLIENT_SECRET`, o agrega un workflow manual de limpieza.
 
 ```bash
-cd demo && databricks bundle destroy -t dev -p fe-sandbox-bundles
+cd demo && databricks bundle destroy -t dev -p free-edition
 # Los supervisores se eliminan desde la UI (Agents) o con:
-#   databricks supervisor-agents delete-supervisor-agent supervisor-agents/<id> -p fe-sandbox-bundles
-cd ../fevm-setup && databricks bundle destroy -p fe-sandbox-bundles
+#   databricks supervisor-agents delete-supervisor-agent supervisor-agents/<id> -p free-edition
+cd ../fevm-setup && databricks bundle destroy -p free-edition
 # Los catálogos se eliminan con: DROP CATALOG bdg_dev CASCADE; DROP CATALOG bdg_aurum CASCADE;
 ```

@@ -119,15 +119,15 @@ display(spark.sql(f"SHOW GRANTS ON SCHEMA {AURUM}.{ESQ}"))
 # MAGIC 🎯 En una terminal:
 # MAGIC ```bash
 # MAGIC # Convertir un agente existente (creado en la UI) en código
-# MAGIC databricks bundle generate genie-space --existing-space-id <ID> -p fe-sandbox-bundles
+# MAGIC databricks bundle generate genie-space --existing-space-id <ID> -p free-edition
 # MAGIC
 # MAGIC # Ver a qué tablas apunta cada agente en cada ambiente, sin desplegar
 # MAGIC cd demo
-# MAGIC databricks bundle validate -t prod -p fe-sandbox-bundles -o json \
+# MAGIC databricks bundle validate -t prod -p free-edition -o json \
 # MAGIC   | jq -r '.resources.genie_spaces[] | "\(.title) -> \(.serialized_space|fromjson|[.data_sources.tables[].identifier]|join(", "))"'
 # MAGIC
-# MAGIC databricks bundle deploy  -t dev -p fe-sandbox-bundles
-# MAGIC databricks bundle summary -t dev -p fe-sandbox-bundles
+# MAGIC databricks bundle deploy  -t dev -p free-edition
+# MAGIC databricks bundle summary -t dev -p free-edition
 # MAGIC ```
 # MAGIC
 # MAGIC 🎯 Abrir el agente en dev y en prod y hacer la misma pregunta: *¿Cuál es el índice de morosidad por producto?* Comparar el SQL generado (catálogo) y las cifras.
@@ -168,7 +168,7 @@ display(spark.createDataFrame([(s.title, s.space_id, (s.description or "").split
 # MAGIC
 # MAGIC 🎯 Desde código (lo mismo que corre el pipeline en QA):
 # MAGIC ```bash
-# MAGIC python3 scripts/ejecutar_benchmarks.py --target dev --profile fe-sandbox-bundles --umbral 0.75
+# MAGIC python3 scripts/ejecutar_benchmarks.py --target dev --profile free-edition --umbral 0.75
 # MAGIC ```
 # MAGIC Sale con error si algún agente queda por debajo del umbral, y así **bloquea la promoción a producción**.
 # MAGIC
@@ -296,7 +296,7 @@ display(spark.createDataFrame(filas, "agente string, principal string, permiso s
 # MAGIC | Con **bundles** (analítica / NTT Data) | Con **Terraform** (plataforma) | Paso adicional por **CLI/SDK** |
 # MAGIC |---|---|---|
 # MAGIC | Agentes Genie (`genie_spaces`) | Workspaces, red, metastore | Supervisor Agent (aún no es recurso de bundle) |
-# MAGIC | Databricks Apps (la App de monitoreo) | Catálogos productivos y *bindings* | Subagentes de Genie (Beta, UI) |
+# MAGIC | Databricks Apps (la App de monitoreo) | Catálogos productivos y *bindings* | Subagentes de Genie (Beta, hoy solo UI) |
 # MAGIC | Jobs, pipelines, dashboards, alertas | Grants de alto nivel | |
 # MAGIC | Model serving, MLflow | Service principals, grupos, federación OIDC | |
 # MAGIC
@@ -310,21 +310,21 @@ display(spark.createDataFrame(filas, "agente string, principal string, permiso s
 # MAGIC %md
 # MAGIC ## 7. Aurum como supervisor (nice-to-have)
 # MAGIC
-# MAGIC **7.1 Supervisor Agent (Agent Bricks), desplegado por el pipeline.** `demo/scripts/desplegar_supervisor.py` lee los IDs de los agentes
-# MAGIC del ambiente desde `bundle summary` y crea o actualiza *Aurum · Agente Transversal [target]* con tres subagentes Genie.
-# MAGIC
-# MAGIC 🎯 En **Agents**, abrir el supervisor de prod y preguntar:
-# MAGIC *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en tarjetas?*
-# MAGIC
-# MAGIC **7.2 Subagentes en Genie Agents (Beta).** Admin → Previews → *Subagents in Genie Agents*. Luego:
-# MAGIC 1. Crear un Genie Agent "Aurum".
-# MAGIC 2. **Configure → Data → Add → Genie Agent** y agregar los 3 agentes.
+# MAGIC **7.1 Genie Agent con subagentes (Beta), en vivo.** En Free Edition, Agent Bricks ya no permite crear Supervisor Agents
+# MAGIC (*legacy*); el reemplazo son los subagentes de Genie Agents. Después del despliegue a prod:
+# MAGIC 1. **Genie → New** → `Aurum · Agente Transversal`.
+# MAGIC 2. **Configure → Data → Add → Genie Agent** y agregar los 3 agentes de producción.
 # MAGIC 3. Escribir la *Guidance* de cada uno.
 # MAGIC
-# MAGIC Funciona en modo Agent. A la fecha se configura en la UI; los subagentes aún no están en `serialized_space`.
+# MAGIC 🎯 En **modo Agent**: *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en las transacciones internacionales con tarjeta?*
+# MAGIC Valores esperados en prod: **Guayas, USD 37.966.274,15** y **2,18 %**.
 # MAGIC
-# MAGIC 📚 [Supervisor Agent](https://docs.databricks.com/aws/en/generative-ai/agent-bricks/multi-agent-supervisor) ·
-# MAGIC [Subagentes en Genie Agents](https://docs.databricks.com/aws/en/genie-agents/set-up#subagents)
+# MAGIC 💬 A la fecha, los subagentes no son parte de la API de Genie Agents, así que se arman en la UI. Los especialistas sí están 100 % en código.
+# MAGIC
+# MAGIC **7.2 Supervisor Agent (Agent Bricks) como código.** Solo en el workspace de respaldo `fe-sandbox-bundles`: `demo/scripts/desplegar_supervisor.py`.
+# MAGIC
+# MAGIC 📚 [Subagentes en Genie Agents](https://docs.databricks.com/aws/en/genie-agents/set-up#subagents) ·
+# MAGIC [Supervisor Agent](https://docs.databricks.com/aws/en/generative-ai/agent-bricks/multi-agent-supervisor)
 
 # COMMAND ----------
 
