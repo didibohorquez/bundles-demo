@@ -30,6 +30,22 @@ databricks auth login --host https://<nuevo-workspace> --profile <perfil>
 ./fevm-setup/scripts/00_desplegar_todo.sh <perfil> <owner>/bundles_ai
 ```
 
+## Recursos desplegados en `fe-sandbox-bundles` (al 22/12/2026)
+
+| Agente | Dev (`bdg_dev`) | QA (`bdg_aurum`) | Producción (`bdg_aurum`) |
+|---|---|---|---|
+| Riesgo de Crédito | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716cb10d694b2e4106a044164?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe068169184991bb6964d755e616?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f0b1f73a6934504ed5ba714?o=7474660413514645) |
+| Captaciones | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716cb12aaa1c828d68e2bbf5d?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe06816916e6a7c15068919f3740?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f091444a58facf65bd41fb8?o=7474660413514645) |
+| Tarjetas | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fdc716c918a5a805d6861f0daad6?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe068169173bbd7c71b9dc2d273c?o=7474660413514645) | [abrir](https://fe-sandbox-bundles.cloud.databricks.com/genie/rooms/01f1fe078f091881855cf409a6cd0c8b?o=7474660413514645) |
+| **Supervisor Aurum** | `mas-1f8c1f93-endpoint` | (no aplica) | `mas-5ae9a87e-endpoint` |
+
+- **Supervisores:** menú **Agents** → *Aurum · Agente Transversal [dev]* / *[prod]*.
+- **Job de datos:** Jobs → *BdG Demo · Preparar datos (dev + Aurum)*.
+- **Pipeline:** pestaña **Actions** del repo. El run del tag `v1.0.0` muestra QA → benchmarks 24/24 → producción → supervisor.
+- **Respuesta verificada del supervisor de prod** a *"¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en las transacciones internacionales con tarjeta?"*: consulta a `agente_riesgo_credito` y a `agente_tarjetas`, y combina las respuestas.
+
+> Si redesplegas en otro workspace, los IDs cambian. Obtén los nuevos con `databricks bundle summary -t <target>`.
+
 ---
 
 ## Agenda (120 min)
@@ -331,6 +347,7 @@ Hay dos formas de orquestar agentes, y conviene mostrar ambas.
   1. Lee los IDs de los agentes Genie **de ese ambiente** desde `bundle summary`.
   2. Crea el supervisor o actualiza sus instrucciones.
   3. Reconecta los subagentes.
+  4. Da `CAN_QUERY` al grupo de negocio sobre el endpoint del supervisor.
 - **Prueba en el chat del supervisor** una pregunta que cruza dominios:
   > *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en tarjetas en el banco?*
 

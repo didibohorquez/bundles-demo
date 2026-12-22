@@ -56,6 +56,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--target", required=True)
     p.add_argument("--profile", default=None)
+    p.add_argument("--grupo", default="users", help="Grupo de negocio que podrá consultar el supervisor")
     a = p.parse_args()
 
     resumen = cli(["bundle", "summary", "-t", a.target], a.profile)
@@ -90,7 +91,21 @@ def main():
         print(f"  ↳ subagente {tool_id} -> Genie {space_id} ({agentes[clave]['title']})")
 
     sup = cli(["supervisor-agents", "get-supervisor-agent", sup["name"]], a.profile)
-    print(f"\nSupervisor listo: {sup['name']}  endpoint: {sup.get('endpoint_name')}")
+
+    # Permiso de consulta para el negocio (igual que CAN_RUN en los agentes Genie del bundle).
+    endpoint = sup.get("endpoint_name")
+    if endpoint:
+        ep = subprocess.run(["databricks", "serving-endpoints", "get", endpoint, "-o", "json"]
+                            + (["-p", a.profile] if a.profile else []), capture_output=True, text=True, cwd=DEMO_DIR)
+        if ep.returncode == 0:
+            cli(["serving-endpoints", "update-permissions", json.loads(ep.stdout)["id"], "--json",
+                 json.dumps({"access_control_list": [{"group_name": a.grupo, "permission_level": "CAN_QUERY"}]})],
+                a.profile)
+            print(f"  ↳ grupo '{a.grupo}' con CAN_QUERY en el endpoint {endpoint}")
+        else:
+            print(f"  (el endpoint {endpoint} aún se está creando; vuelve a ejecutar el script para dar CAN_QUERY a '{a.grupo}')")
+
+    print(f"\nSupervisor listo: {sup['name']}  endpoint: {endpoint}")
     print("Nota: la primera vez, el endpoint puede tardar ~10 minutos en estar disponible.")
 
 
