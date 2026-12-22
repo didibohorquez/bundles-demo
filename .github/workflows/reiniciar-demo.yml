@@ -1,0 +1,36 @@
+# Reinicia la demo: borra los agentes de QA y Producción (como el service principal).
+# Los datos (bdg_dev, bdg_aurum) NO se tocan. Los agentes de dev se borran desde tu Mac
+# con fevm-setup/scripts/05_reiniciar_demo.sh (que además lanza este workflow).
+# Se ejecuta solo a mano: Actions → "Reiniciar demo · Borrar agentes de QA y producción" → Run workflow.
+name: "Reiniciar demo · Borrar agentes de QA y producción"
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribe "reiniciar" para confirmar que quieres borrar los agentes de QA y producción'
+        required: true
+
+jobs:
+  reiniciar:
+    name: "Borrar agentes de ${{ matrix.target }} (bundle destroy)"
+    if: inputs.confirmar == 'reiniciar'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    strategy:
+      matrix:
+        target: [qa, prod]
+    defaults:
+      run:
+        working-directory: demo
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_CONFIG_FILE: /dev/null
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Destruir los recursos del target
+        run: databricks bundle destroy -t ${{ matrix.target }} --auto-approve
+      - name: Resumen
+        run: echo "Agentes de ${{ matrix.target }} eliminados." >> "$GITHUB_STEP_SUMMARY"
