@@ -5,6 +5,7 @@
 #   ejecución manual   -> igual que push, con opción de promover a producción
 #
 # Se despliega como el service principal sp-bundles-ai-cicd (OAuth M2M).
+# Runner: variable de repo RUNNER (p. ej. un runner self-hosted); si no existe, ubuntu-latest.
 name: "CD · Desplegar agentes (QA → Producción)"
 
 on:
@@ -26,12 +27,14 @@ env:
   DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
   DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
   DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+  # Ignorar cualquier ~/.databrickscfg del runner: solo se usa la identidad del service principal.
+  DATABRICKS_CONFIG_FILE: /dev/null
   UMBRAL_BENCHMARKS: "0.75"
 
 jobs:
   qa:
     name: "QA: desplegar + pruebas de regresión"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     environment: qa
     defaults:
       run:
@@ -57,7 +60,7 @@ jobs:
     name: "Producción: desplegar + supervisor Aurum"
     needs: qa
     if: startsWith(github.ref, 'refs/tags/v') || inputs.promover_a_prod
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     environment: produccion
     defaults:
       run:

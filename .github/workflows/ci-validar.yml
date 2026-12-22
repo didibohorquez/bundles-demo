@@ -10,7 +10,7 @@ on:
 jobs:
   validar:
     name: "Validar target ${{ matrix.target }}"
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +22,8 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      # Ignorar cualquier ~/.databrickscfg del runner: solo se usa la identidad del service principal.
+      DATABRICKS_CONFIG_FILE: /dev/null
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
