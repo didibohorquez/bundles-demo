@@ -146,15 +146,15 @@ display(spark.sql(f"SHOW GRANTS ON SCHEMA {AURUM}.{ESQ}"))
 from databricks.sdk import WorkspaceClient
 w = WorkspaceClient()
 
-espacios = []
-token = None
+# REST directo: funciona con cualquier versión del SDK instalada en serverless.
+espacios, token = [], None
 while True:
-    r = w.genie.list_spaces(page_token=token, page_size=100)
-    espacios += [s for s in (r.spaces or []) if "Agente de" in (s.title or "")]
-    token = r.next_page_token
+    r = w.api_client.do("GET", "/api/2.0/genie/spaces", query={"page_size": 100, **({"page_token": token} if token else {})})
+    espacios += [e for e in r.get("spaces", []) if "Agente de" in e.get("title", "")]
+    token = r.get("next_page_token")
     if not token:
         break
-display(spark.createDataFrame([(s.title, s.space_id, (s.description or "").split("Ambiente:")[-1].strip()) for s in espacios],
+display(spark.createDataFrame([(e["title"], e["space_id"], e.get("description", "").split("Ambiente:")[-1].strip()) for e in espacios],
                               "agente string, space_id string, ambiente_y_datos string").orderBy("agente"))
 
 # COMMAND ----------
@@ -276,16 +276,16 @@ if sps:
 # COMMAND ----------
 
 filas = []
-for s in espacios:
+for e in espacios:
     try:
-        acl = w.api_client.do("GET", f"/api/2.0/permissions/genie/{s.space_id}")
-        for e in acl.get("access_control_list", []):
-            quien = e.get("user_name") or e.get("service_principal_name") or e.get("group_name")
-            for p in e.get("all_permissions", []):
+        acl = w.api_client.do("GET", f"/api/2.0/permissions/genie/{e['space_id']}")
+        for a in acl.get("access_control_list", []):
+            quien = a.get("user_name") or a.get("service_principal_name") or a.get("group_name")
+            for p in a.get("all_permissions", []):
                 if not p.get("inherited"):
-                    filas.append((s.title, quien, p["permission_level"]))
+                    filas.append((e["title"], quien, p["permission_level"]))
     except Exception as ex:
-        filas.append((s.title, "(sin acceso a permisos)", str(ex)[:60]))
+        filas.append((e["title"], "(sin acceso a permisos)", str(ex)[:60]))
 display(spark.createDataFrame(filas, "agente string, principal string, permiso string").orderBy("agente"))
 
 # COMMAND ----------
