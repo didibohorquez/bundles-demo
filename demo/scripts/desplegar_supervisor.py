@@ -77,8 +77,19 @@ def main():
              nombre, "--description", descripcion, "--instructions", INSTRUCCIONES], a.profile)
     else:
         print(f"Creando supervisor: {nombre}")
-        sup = cli(["supervisor-agents", "create-supervisor-agent", nombre,
-                   "--description", descripcion, "--instructions", INSTRUCCIONES], a.profile)
+        cmd = ["databricks", "supervisor-agents", "create-supervisor-agent", nombre, "--description", descripcion,
+               "--instructions", INSTRUCCIONES, "-o", "json"] + (["-p", a.profile] if a.profile else [])
+        r = subprocess.run(cmd, capture_output=True, text=True, cwd=DEMO_DIR)
+        if r.returncode != 0 and "legacy feature" in r.stderr:
+            # Workspaces nuevos (p. ej. Free Edition) ya no permiten crear Supervisor Agents de Agent Bricks:
+            # el reemplazo son los subagentes de Genie Agents (Beta), que hoy se configuran en la UI.
+            print("⚠️  Este workspace ya no permite crear Supervisor Agents (feature legacy).\n"
+                  "    Usa un Genie Agent 'Aurum' con subagentes (Configure → Data → Add → Genie Agent).\n"
+                  "    Se omite este paso sin fallar el pipeline.")
+            return
+        if r.returncode != 0:
+            sys.exit(f"Error ejecutando {' '.join(cmd[:3])}:\n{r.stderr}")
+        sup = json.loads(r.stdout)
 
     # Reconectar subagentes: se eliminan los anteriores y se crean apuntando a los IDs de este ambiente.
     for tool in cli(["supervisor-agents", "list-tools", sup["name"]], a.profile) or []:
