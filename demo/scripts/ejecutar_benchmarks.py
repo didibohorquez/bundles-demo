@@ -14,6 +14,7 @@ DATABRICKS_CLIENT_ID / DATABRICKS_CLIENT_SECRET (service principal).
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -68,6 +69,8 @@ def main():
     # 3. Reporte y compuerta de calidad
     print(f"\n{'Agente':<45}{'Correctas':>10}{'Revisar':>9}{'Total':>7}{'Score':>8}  Estado")
     fallo = False
+    md = [f"## Benchmarks · target `{a.target}` · umbral {a.umbral:.0%}", "",
+          "| Agente | Correctas | Revisar | Total | Score | Estado |", "|---|---:|---:|---:|---:|---|"]
     for clave, r in resultados.items():
         ag = corridas[clave][0]
         total = r.get("num_questions", 0) or 1
@@ -78,6 +81,12 @@ def main():
         nombre = re.sub(r"^\[[^\]]*\]\s*", "", ag["title"])  # quita prefijos [dev ...] / [QA]
         print(f"{nombre[:44]:<45}{correctas:>10}{r.get('num_needs_review', 0):>9}{total:>7}{score:>8.0%}  "
               f"{'✅ OK' if ok else '❌ BAJO UMBRAL'}")
+        md.append(f"| {nombre} | {correctas} | {r.get('num_needs_review', 0)} | {total} | {score:.0%} | "
+                  f"{'✅ OK' if ok else '❌ BAJO UMBRAL'} |")
+
+    if os.environ.get("GITHUB_STEP_SUMMARY"):  # tabla visible en la página del run de GitHub Actions
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write("\n".join(md) + "\n")
 
     (DEMO_DIR / "resultado_benchmarks.json").write_text(json.dumps(resultados, indent=2, ensure_ascii=False))
     if fallo:

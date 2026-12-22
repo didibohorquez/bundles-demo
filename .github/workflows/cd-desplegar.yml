@@ -50,6 +50,7 @@ jobs:
         run: python3 scripts/ejecutar_benchmarks.py --target qa --umbral "$UMBRAL_BENCHMARKS"
       - name: Guardar resultados
         if: always()
+        continue-on-error: true   # la cuota de artefactos de la enterprise puede estar llena; no bloquea
         uses: actions/upload-artifact@v4
         with:
           name: benchmarks-qa

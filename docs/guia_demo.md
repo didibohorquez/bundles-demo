@@ -17,6 +17,7 @@
 | ☐ | Login al workspace | `databricks auth login --host https://fe-sandbox-bundles.cloud.databricks.com --profile fe-sandbox-bundles` |
 | ☐ | Datos listos (`bdg_dev`, `bdg_aurum`) | Catalog Explorer → buscar `bdg_` |
 | ☐ | Agentes dev desplegados | `cd demo && databricks bundle summary -t dev -p fe-sandbox-bundles` |
+| ☐ | **Runner self-hosted encendido** (la enterprise de GitHub bloquea los runners hospedados) | `~/actions-runner/run.sh` en una terminal → debe decir *Listening for Jobs* |
 | ☐ | Último run de GitHub Actions en verde | Pestaña **Actions** del repo |
 | ☐ | Supervisor de prod en estado *Online* (tarda ~10 min la primera vez) | **Agents** → *Aurum · Agente Transversal [prod]* |
 | ☐ | Pestañas abiertas | Repo en GitHub, `demo/databricks.yml`, un agente dev y su par en prod, Actions |
@@ -290,6 +291,7 @@ git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
 - **Promoción.** El mismo commit pasa por QA y por producción; solo cambia `-t qa` / `-t prod`.
 - **Aprobación manual.** Con GitHub Enterprise o repos públicos, el environment `produccion` admite *required reviewers*. En Azure DevOps se usan *approvals* en el environment. En este sandbox, la compuerta es el **tag de release**.
 - **Funciona igual en Azure DevOps.** Solo cambia la sintaxis del YAML del pipeline.
+- **¿Dónde corre el pipeline?** Los jobs usan `runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}`. En esta demo corren en un **runner self-hosted** (`fevm-setup/scripts/03_configurar_runner.sh`), igual que un banco que ejecuta sus runners o agentes dentro de su propia red. Sin la variable `RUNNER`, usan los runners hospedados de GitHub.
 
 📚 [CI/CD en Databricks](https://docs.databricks.com/aws/en/dev-tools/ci-cd/) · [Bundles en CI/CD](https://docs.databricks.com/aws/en/dev-tools/bundles/ci-cd-bundles) · [GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/ci-cd/github) · [Acción `databricks/setup-cli`](https://github.com/databricks/setup-cli) · [Environments de GitHub](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)
 
@@ -378,7 +380,8 @@ bundles_ai/
 │   └── scripts/
 │       ├── 00_desplegar_todo.sh     #   redespliegue completo en un FEVM nuevo
 │       ├── 01_preparar_datos.sh
-│       └── 02_configurar_cicd.sh    #   service principal + secretos en GitHub
+│       ├── 02_configurar_cicd.sh    #   service principal + secretos en GitHub
+│       └── 03_configurar_runner.sh  #   runner self-hosted de GitHub Actions (si no hay hospedados)
 ├── demo/                            # APLICACIÓN: lo que se muestra al cliente
 │   ├── databricks.yml               #   variables + targets dev / qa / prod
 │   ├── resources/*.genie.yml        #   los 3 agentes como código

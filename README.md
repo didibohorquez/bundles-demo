@@ -23,5 +23,9 @@ databricks auth login --host https://<workspace> --profile <perfil>
 Esto crea los datos, configura el service principal y los secretos de GitHub, y despliega la demo en `dev`.
 Después, un push a `main` despliega a QA, y un tag `v*` promueve a producción.
 
+> Si tu GitHub Enterprise bloquea los runners hospedados (como pasa con las cuentas `_data`),
+> registra un runner propio con `./fevm-setup/scripts/03_configurar_runner.sh <owner>/bundles_ai`
+> y arráncalo con `~/actions-runner/run.sh` antes de hacer push.
+
 Requisitos: Databricks CLI ≥ 1.0 (probado con v1.21), `jq`, `python3` y `gh` (solo para CI/CD).
 Hay que ser admin del workspace y poder crear catálogos.
