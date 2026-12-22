@@ -1,0 +1,15 @@
+# fevm-setup: preparación del entorno (separado de la demo)
+
+Todo lo necesario para que la demo funcione en un workspace nuevo. **No es parte de lo que se
+muestra como "el agente"**: representa lo que en el banco haría el equipo de plataforma.
+
+| Archivo | Qué hace |
+|---|---|
+| `databricks.yml` + `resources/setup_datos.job.yml` | Bundle con un job serverless de 2 tareas (dev y Aurum) |
+| `src/01_crear_datos_banca.py` | Crea `<catalogo>.banca` con `clientes`, `creditos`, `cuentas`, `tarjetas` y `transacciones_tarjeta` (datos sintéticos **deterministas**). Con `gobernado=true` agrega comentarios, etiquetas, máscara de la cédula y lectura para `account users` |
+| `scripts/00_desplegar_todo.sh <perfil> [owner/repo]` | Todo en un paso: datos → CI/CD → demo en dev |
+| `scripts/01_preparar_datos.sh <perfil>` | Solo los datos |
+| `scripts/02_configurar_cicd.sh <perfil> <owner/repo>` | Service principal `sp-bundles-ai-cicd` (mínimo privilegio), secreto OAuth M2M directo a los secretos de GitHub y environments `qa` / `produccion` |
+
+Variables (en `databricks.yml` o con `--var`): `catalogo_dev`, `catalogo_aurum`, `esquema`, `grupo_lectores`.
+Si cambias los nombres de catálogo, cámbialos también en `demo/databricks.yml` (targets) y en `CATALOGOS=` para el script de CI/CD.

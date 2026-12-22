@@ -1,0 +1,420 @@
+# Guía de la demo: agentes de analítica del Banco, de desarrollo a producción con CI/CD
+
+**Sesión:** 23 de diciembre, 10:00–12:00 · **Audiencia:** equipo de analítica del Banco + NTT Data
+**Workspace de la demo:** `https://fe-sandbox-bundles.cloud.databricks.com` · **Repo:** `bundles_ai`
+
+> **Mensaje central:** *el agente es código; el ambiente es configuración.*
+> La misma definición de los agentes (instrucciones, SQL de ejemplo, uniones y benchmarks) se
+> despliega a desarrollo, QA y producción. Lo único que cambia entre ambientes son variables:
+> catálogo, esquema, warehouse y permisos. No hay que reconstruir nada para conectarlos a Aurum.
+
+---
+
+## 0. Antes de la sesión (checklist del presentador)
+
+| ✔ | Qué | Cómo |
+|---|---|---|
+| ☐ | Login al workspace | `databricks auth login --host https://fe-sandbox-bundles.cloud.databricks.com --profile fe-sandbox-bundles` |
+| ☐ | Datos listos (`bdg_dev`, `bdg_aurum`) | Catalog Explorer → buscar `bdg_` |
+| ☐ | Agentes dev desplegados | `cd demo && databricks bundle summary -t dev -p fe-sandbox-bundles` |
+| ☐ | Último run de GitHub Actions en verde | Pestaña **Actions** del repo |
+| ☐ | Supervisor de prod en estado *Online* (tarda ~10 min la primera vez) | **Agents** → *Aurum · Agente Transversal [prod]* |
+| ☐ | Pestañas abiertas | Repo en GitHub, `demo/databricks.yml`, un agente dev y su par en prod, Actions |
+| ☐ | (Opcional) Preview **Subagents in Genie Agents** activado | Admin → **Previews** |
+
+**Redesplegar todo en un FEVM nuevo** (≈10 min):
+
+```bash
+databricks auth login --host https://<nuevo-workspace> --profile <perfil>
+./fevm-setup/scripts/00_desplegar_todo.sh <perfil> <owner>/bundles_ai
+```
+
+---
+
+## Agenda (120 min)
+
+| Hora | Bloque | Tipo |
+|---|---|---|
+| 10:00 | 1. Contexto: de agentes aislados a Aurum | Conversación |
+| 10:10 | 2. Qué cambia por ambiente y qué no | Pizarra |
+| 10:25 | 3. Demo 1: el agente como código (bundle) | **Demo** |
+| 10:55 | 4. Demo 2: pruebas de regresión con benchmarks | **Demo** |
+| 11:15 | 5. Demo 3: CI/CD y la identidad de despliegue (service principal) | **Demo** |
+| 11:35 | 6. Bundles vs. Terraform: quién automatiza qué | Pizarra |
+| 11:45 | 7. Aurum como supervisor de los agentes del Banco (nice-to-have) | **Demo** |
+| 11:55 | 8. Próximos pasos | Conversación |
+
+---
+
+## 1. Contexto: de agentes aislados a Aurum (10:00–10:10)
+
+**Qué decir**
+
+- Hoy el Banco tiene agentes de analítica en uso, una App de monitoreo y benchmarks con preguntas de control.
+- Esos agentes están "aislados": apuntan a tablas de desarrollo.
+- El objetivo es conectarlos a los datos centralizados y gobernados de **Aurum**, y que Aurum sea además el agente transversal que supervise a los agentes del Banco.
+- Para eso se necesitan despliegues **reproducibles** e **independientes del ambiente**.
+
+**Qué mostrar:** la arquitectura de la demo.
+
+```
+                 ┌──────────── Git (bundles_ai) ────────────┐
+                 │  demo/  → agentes como código (YAML)       │
+                 │  .github/workflows → CI/CD                 │
+                 └───────────────┬───────────────────────────┘
+          bundle deploy -t dev   │   -t qa            -t prod
+                ┌────────────────┼──────────────┬──────────────────┐
+                ▼                ▼              ▼                  │
+        bdg_dev.banca      bdg_aurum.banca  bdg_aurum.banca        │
+     (tablas aisladas)     (Aurum, QA)      (Aurum, Producción)     │
+     3 agentes [dev]       3 agentes [QA]   3 agentes  ◄── Supervisor "Aurum"
+```
+
+**Datos de la demo** (sintéticos, en USD, provincias de Ecuador):
+
+| Catálogo | Qué representa | Volumen | Gobierno |
+|---|---|---|---|
+| `bdg_dev.banca` | Tablas aisladas de desarrollo (lo de hoy) | 2.000 clientes | Ninguno |
+| `bdg_aurum.banca` | Datos centrales de Aurum | 25.000 clientes | Comentarios, etiquetas, máscara de cédula, permisos para el negocio |
+
+Tablas: `clientes`, `creditos`, `cuentas`, `tarjetas`, `transacciones_tarjeta`.
+
+**Agentes:**
+
+- **Agente de Riesgo de Crédito:** cartera, mora, índice de morosidad y calificación.
+- **Agente de Captaciones:** ahorros, corrientes y depósitos a plazo.
+- **Agente de Tarjetas:** consumo, cupo y fraude.
+- **Aurum · Agente Transversal:** supervisor que enruta las preguntas a los tres agentes anteriores.
+
+📚 [Genie Agents (antes Genie Spaces)](https://docs.databricks.com/aws/en/genie-agents/) · [Conceptos](https://docs.databricks.com/aws/en/genie-agents/concepts)
+
+---
+
+## 2. Qué cambia por ambiente y qué no (10:10–10:25)
+
+Dibuja esta tabla en la pizarra; es el corazón de la sesión.
+
+| Versionado en Git (igual en todos los ambientes) | Parámetro por ambiente (`targets`) |
+|---|---|
+| Instrucciones de negocio del agente (definición de morosidad, cartera bruta…) | Catálogo y esquema (`bdg_dev` → `bdg_aurum`) |
+| SQL de ejemplo y relaciones (joins) | SQL warehouse |
+| Benchmarks: preguntas de control + SQL esperado (ground truth) | Workspace e identidad que despliega |
+| Scripts de pruebas y del supervisor | IDs de los agentes (los asigna la plataforma en cada ambiente) |
+| Workflows de CI/CD | Permisos / grupos de negocio |
+
+**Mensajes clave**
+
+- **El que despliega a producción es una máquina, no una persona:** un service principal desde CI/CD.
+- **Los IDs nunca se escriben a mano.** Cada ambiente tiene sus propios IDs de agentes; el pipeline los lee del bundle (`bundle summary`).
+- **Gobierno en la capa de datos, no en el agente.** El agente no "sabe" de máscaras ni permisos: Unity Catalog los aplica con la identidad de cada usuario.
+- **Aislamiento por catálogo, y en el cliente también por workspace.** Con *workspace-catalog binding*, el catálogo productivo solo es visible desde el workspace productivo.
+
+📚 [Modos de despliegue (development / production)](https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes) · [Workspace-catalog binding](https://docs.databricks.com/aws/en/catalogs/binding) · [Patrones de despliegue MLOps: "deploy code"](https://docs.databricks.com/aws/en/machine-learning/mlops/deployment-patterns)
+
+---
+
+## 3. Demo 1: el agente como código (10:25–10:55)
+
+### 3.1 Partir de un agente que ya existe (5 min)
+
+Abre el **Agente de Riesgo de Crédito [dev]** y haz una pregunta en vivo:
+
+> *¿Cuál es el índice de morosidad por producto?*
+
+Muestra el SQL generado y que lee de **`bdg_dev.banca.creditos`**.
+
+Cuenta cómo un agente que el Banco ya construyó en la UI se convierte en código:
+
+```bash
+databricks bundle generate genie-space --existing-space-id <ID> -p fe-sandbox-bundles
+```
+
+Este comando escribe el recurso YAML y el archivo `.geniespace.json`. Es el camino para "rescatar" los agentes actuales del Banco.
+
+📚 [`bundle generate`](https://docs.databricks.com/aws/en/dev-tools/cli/bundle-commands) · [Migrar recursos existentes a un bundle](https://docs.databricks.com/aws/en/dev-tools/bundles/migrate-resources)
+
+### 3.2 Recorrer el bundle (10 min)
+
+Abre en GitHub, en este orden:
+
+1. **`demo/databricks.yml`**
+   - `variables`: `catalogo`, `esquema`, `ambiente`, `warehouse_id`, `grupo_negocio`.
+   - `warehouse_id` usa **`lookup`** por nombre: no se escriben IDs y funciona en cualquier workspace.
+   - `targets`:
+     - `dev` → `bdg_dev`, con `mode: development`, que agrega el prefijo `[dev usuario]` y despliega en la carpeta del usuario.
+     - `qa` y `prod` → `bdg_aurum`, con `mode: production`.
+2. **`demo/resources/agente_riesgo_credito.genie.yml`**: cada tabla, SQL de ejemplo, join y benchmark usa `${var.catalogo}.${var.esquema}`. Muestra:
+   - `text_instructions`: las reglas de negocio, por ejemplo "Índice de morosidad = cartera vencida / cartera bruta".
+   - `example_question_sqls`: el SQL de referencia.
+   - `join_specs`: la relación clientes ↔ créditos.
+   - `benchmarks`: 8 preguntas de control con su SQL esperado.
+   - `permissions`: el grupo de negocio con `CAN_RUN`.
+
+> 💡 **Detalle técnico que vale oro:** la definición del agente puede ir *inline* en YAML o en
+> un archivo `.geniespace.json` (`file_path`). Las variables `${var.*}` **solo se resuelven en
+> YAML inline**; el JSON se copia tal cual. Por eso aquí el agente está en YAML: es lo que permite
+> cambiar de catálogo sin tocar la definición.
+
+📚 [Variables de bundles](https://docs.databricks.com/aws/en/dev-tools/bundles/variables) · [Targets y configuración](https://docs.databricks.com/aws/en/dev-tools/bundles/settings) · [Recursos soportados (genie_spaces)](https://docs.databricks.com/aws/en/dev-tools/bundles/resources) · [Formato `serialized_space`](https://docs.databricks.com/aws/en/genie-agents/conversation-api)
+
+### 3.3 Mismo agente, otro ambiente (10 min)
+
+Valida contra producción y muestra a qué tablas apuntará el agente **sin desplegar nada todavía**:
+
+```bash
+cd demo
+databricks bundle validate -t prod -p fe-sandbox-bundles
+
+databricks bundle validate -t prod -p fe-sandbox-bundles -o json \
+  | jq -r '.resources.genie_spaces[] | "\(.title) -> \(.serialized_space|fromjson|[.data_sources.tables[].identifier]|join(", "))"'
+```
+
+Repite con `-t dev` y compara la salida: misma definición, distinto catálogo.
+
+Despliega en vivo a `dev`. Es rápido e idempotente: si no hay cambios, no cambia nada.
+
+```bash
+databricks bundle deploy -t dev -p fe-sandbox-bundles
+databricks bundle summary -t dev -p fe-sandbox-bundles
+```
+
+Después abre el mismo agente en **producción** y haz la misma pregunta:
+
+- **Los números cambian:** son los datos de Aurum.
+- **El SQL apunta a `bdg_aurum.banca`.**
+- **El gobierno viaja con los datos.** Pregunta: *"Muéstrame la identificación y el nombre de 5 clientes"*. Para usuarios no administradores, la cédula sale **enmascarada** (`*******123`) por la máscara de columna de Unity Catalog; el agente no tuvo que hacer nada.
+
+📚 [Comandos de bundle (validate / deploy / summary / destroy)](https://docs.databricks.com/aws/en/dev-tools/cli/bundle-commands) · [Filtros de fila y máscaras de columna](https://docs.databricks.com/aws/en/data-governance/unity-catalog/row-and-column-filters) · [Etiquetas en Unity Catalog](https://docs.databricks.com/aws/en/database-objects/tags)
+
+---
+
+## 4. Demo 2: pruebas de regresión con benchmarks (10:55–11:15)
+
+**Idea:** el Banco ya tiene preguntas de control con ground truth. Esas preguntas viajan **dentro de la definición del agente** (`benchmarks`) y se convierten en la **compuerta de calidad** del pipeline.
+
+### 4.1 Benchmarks en la UI (5 min)
+
+En el agente → **Benchmarks**: muestra las 8 preguntas, ejecútalas y abre una respuesta para comparar el SQL generado contra el esperado.
+
+### 4.2 Benchmarks desde código (10 min)
+
+```bash
+cd demo
+python3 scripts/ejecutar_benchmarks.py --target dev --profile fe-sandbox-bundles --umbral 0.75
+```
+
+Salida esperada:
+
+```
+Agente                                        Correctas  Revisar  Total   Score  Estado
+Agente de Captaciones                                 8        0      8    100%  ✅ OK
+Agente de Riesgo de Crédito                           8        0      8    100%  ✅ OK
+Agente de Tarjetas                                    8        0      8    100%  ✅ OK
+Todos los agentes superan el umbral de 75%. Listo para promover.
+```
+
+El script (`demo/scripts/ejecutar_benchmarks.py`):
+
+1. Lee del bundle los IDs de los agentes del ambiente.
+2. Lanza `genie genie-create-eval-run` (API Beta).
+3. Espera el resultado.
+4. Sale con error si algún agente queda por debajo del umbral, y así **bloquea la promoción**.
+
+**Mensajes clave**
+
+- El **mismo benchmark** corre contra dev y contra Aurum. Si Aurum tiene nombres, reglas o cobertura distinta, el benchmark lo detecta **antes** de que llegue al negocio.
+- Un cambio en las instrucciones del agente (un PR) que empeore la calidad no pasa a producción.
+- Para agentes de código propio (no Genie), el equivalente es `mlflow.genai.evaluate()` con scorers de *Correctness* sobre el mismo ground truth.
+
+### 4.3 (Opcional) Provocar una regresión
+
+1. En una rama, cambia una regla de negocio en `text_instructions`. Por ejemplo: "La cartera bruta incluye los créditos castigados".
+2. Abre un PR.
+3. Haz merge. El job de QA fallará en el benchmark *"¿Cuál es la cartera bruta total del banco?"*.
+
+📚 [Benchmarks de Genie](https://docs.databricks.com/aws/en/genie-agents/monitor) · [Ajustar la calidad de un agente](https://docs.databricks.com/aws/en/genie-agents/tune-quality) · [Buenas prácticas](https://docs.databricks.com/aws/en/genie-agents/best-practices) · [Evaluación de agentes con MLflow 3](https://docs.databricks.com/aws/en/mlflow3/genai/eval-monitor/)
+
+---
+
+## 5. Demo 3: CI/CD y la identidad de despliegue (11:15–11:35)
+
+### 5.1 La identidad: un service principal (8 min)
+
+> En producción **no despliega una persona**. Despliega una identidad técnica con permisos mínimos.
+
+Recorre `fevm-setup/scripts/02_configurar_cicd.sh`. Cada paso se puede mostrar en la UI:
+
+| Paso | Qué hace | Dónde se ve en la UI |
+|---|---|---|
+| 1 | Crea el service principal `sp-bundles-ai-cicd` con los derechos *Workspace access* y *Databricks SQL access* | Settings → Identity and access → Service principals |
+| 2 | Le da `CAN_USE` sobre el SQL warehouse | SQL Warehouses → *Serverless Starter Warehouse* → Permissions |
+| 3 | Le da `USE CATALOG`, `USE SCHEMA`, `SELECT` y `EXECUTE` en `bdg_dev.banca` y `bdg_aurum.banca` (EXECUTE es para la función de máscara) | Catalog Explorer → `bdg_aurum` → Permissions |
+| 4 | Genera un **secreto OAuth (M2M)** con vigencia de 180 días y lo guarda **directamente** en GitHub, sin mostrarlo | Settings → Service principals → `sp-bundles-ai-cicd` → Secrets |
+| 5 | Crea los *environments* de GitHub `qa` y `produccion` | GitHub → Settings → Environments / Secrets and variables → Actions |
+
+Secretos del repositorio: `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` y `DATABRICKS_CLIENT_SECRET`. El CLI de Databricks los toma automáticamente de esas variables de entorno, sin configuración extra.
+
+**Puntos a explicar al cliente**
+
+- **Mínimo privilegio:** el SP no es administrador. Solo puede usar el warehouse y leer los esquemas de banca.
+- **Los agentes de prod quedan a nombre del SP.** Se despliegan en `/Workspace/Users/<SP>/.bundle/...` (carpeta restringida). Las personas tienen `CAN_RUN` para usarlos, no para editarlos.
+- **Recomendación para el Banco: OAuth token federation (OIDC).** GitHub Actions o Azure DevOps intercambian su token por uno de Databricks y **no hay secreto que rotar**. Requiere un admin de la cuenta para crear la política de federación. En el sandbox usamos un secreto M2M porque no tenemos admin de cuenta.
+
+📚 [Service principals](https://docs.databricks.com/aws/en/admin/users-groups/service-principals) · [OAuth M2M para service principals](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-m2m) · [OAuth token federation](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-federation) · [Federación con GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/auth/provider-github)
+
+### 5.2 El pipeline (12 min)
+
+Abre `.github/workflows/`:
+
+| Workflow | Disparador | Qué hace |
+|---|---|---|
+| `ci-validar.yml` | Cada Pull Request | `bundle validate --strict` para `dev`, `qa` y `prod`, e imprime a qué catálogo apunta cada agente |
+| `cd-desplegar.yml` | Push a `main` | Despliega a **QA** (datos Aurum) → corre los **benchmarks** (compuerta) |
+| `cd-desplegar.yml` | Tag `v*` (release) | QA + benchmarks → si pasan, **Producción** → crea o actualiza el **supervisor Aurum** |
+
+**Flujo en vivo** (≈5 min, con el pipeline real):
+
+```bash
+git checkout -b mejora-instrucciones
+# editar una instrucción o agregar un benchmark en demo/resources/*.genie.yml
+git commit -am "Agrega benchmark de morosidad Pymes" && git push -u origin mejora-instrucciones
+gh pr create --fill          # → corre CI (validate)
+gh pr merge --squash         # → corre CD a QA + benchmarks
+git checkout main && git pull
+git tag v1.1.0 && git push origin v1.1.0   # → promoción a producción
+```
+
+**Mensajes clave**
+
+- **Versionado.** Cada versión en producción corresponde a un tag de Git. Para volver atrás: `git revert` o un nuevo tag sobre una versión anterior, y el pipeline redespliega.
+- **Promoción.** El mismo commit pasa por QA y por producción; solo cambia `-t qa` / `-t prod`.
+- **Aprobación manual.** Con GitHub Enterprise o repos públicos, el environment `produccion` admite *required reviewers*. En Azure DevOps se usan *approvals* en el environment. En este sandbox, la compuerta es el **tag de release**.
+- **Funciona igual en Azure DevOps.** Solo cambia la sintaxis del YAML del pipeline.
+
+📚 [CI/CD en Databricks](https://docs.databricks.com/aws/en/dev-tools/ci-cd/) · [Bundles en CI/CD](https://docs.databricks.com/aws/en/dev-tools/bundles/ci-cd-bundles) · [GitHub Actions](https://docs.databricks.com/aws/en/dev-tools/ci-cd/github) · [Acción `databricks/setup-cli`](https://github.com/databricks/setup-cli) · [Environments de GitHub](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment)
+
+---
+
+## 6. Bundles vs. Terraform: quién automatiza qué (11:35–11:45)
+
+| Con **bundles** (equipo de analítica / NTT Data) | Con **Terraform** (equipo de plataforma) | Paso adicional por **CLI/SDK** |
+|---|---|---|
+| Agentes Genie (`genie_spaces`) | Workspaces, red, metastore | **Supervisor Agent** (Agent Bricks): aún no es recurso de bundle → `scripts/desplegar_supervisor.py` |
+| Databricks Apps (la App de monitoreo) | Catálogos productivos y *workspace bindings* | **Subagentes en Genie Agents** (Beta): hoy se configuran en la UI |
+| Jobs, pipelines, dashboards, alertas | Grants de alto nivel en Unity Catalog | |
+| Model serving, experimentos MLflow, modelos registrados | Service principals, grupos (SCIM), políticas de federación OIDC | |
+| Esquemas, volúmenes, permisos por recurso | Delta Sharing, si Aurum vive en otro metastore | |
+
+**Cómo se ve en este repo**
+
+- **`fevm-setup/`** = la capa de plataforma (catálogos, datos, gobierno, service principal). Aquí es un bundle + scripts para que sea fácil de recrear; en el Banco normalmente sería Terraform.
+- **`demo/`** = la capa de aplicación (agentes). Es lo que el equipo de analítica versiona y promueve.
+
+> El límite entre ambas capas es una decisión de **modelo operativo**: quién es dueño de la
+> plataforma y quién es dueño del agente. El bundle ya incluye recursos como `catalogs` y
+> `schemas`, pero en un banco normalmente los gestiona plataforma.
+
+📚 [Terraform provider de Databricks](https://registry.terraform.io/providers/databricks/databricks/latest/docs) · [Databricks y Terraform](https://docs.databricks.com/aws/en/dev-tools/terraform/) · [Ejemplos oficiales de bundles](https://github.com/databricks/bundle-examples)
+
+---
+
+## 7. Aurum como supervisor de los agentes del Banco (11:45–11:55, nice-to-have)
+
+Hay dos formas de orquestar agentes, y conviene mostrar ambas.
+
+### 7.1 Supervisor Agent (Agent Bricks), desplegado por el pipeline
+
+- **Qué es:** *Aurum · Agente Transversal [prod]* (en **Agents**), con tres subagentes de tipo Genie.
+- **Cómo se despliega:** `demo/scripts/desplegar_supervisor.py` corre **después** del `bundle deploy`.
+  1. Lee los IDs de los agentes Genie **de ese ambiente** desde `bundle summary`.
+  2. Crea el supervisor o actualiza sus instrucciones.
+  3. Reconecta los subagentes.
+- **Prueba en el chat del supervisor** una pregunta que cruza dominios:
+  > *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en tarjetas en el banco?*
+
+  El supervisor consulta al agente de riesgo y al de tarjetas, y combina las respuestas.
+- **Mensaje:** los IDs de los subagentes cambian por ambiente. Por eso el pipeline **los resuelve en tiempo de despliegue**. Así el supervisor de prod siempre apunta a los agentes de prod.
+
+### 7.2 Subagentes en Genie Agents (Beta)
+
+- **Requisito:** un admin activa **Subagents in Genie Agents** en **Previews**.
+- **Pasos:**
+  1. Crea un Genie Agent "Aurum".
+  2. Ve a **Configure → Data → Add → Genie Agent** y agrega los 3 agentes de producción.
+  3. Escribe la *Guidance* de cada uno. Por ejemplo: "Pregúntale sobre mora y cartera; no sobre tarjetas".
+- **Funciona en modo Agent** (no en Chat). Admite hasta 50 subagentes y 5 niveles de profundidad.
+- **Estado actual:** a la fecha, los subagentes no forman parte del formato `serialized_space` de la API, así que se configuran en la UI. Cuando estén en la API, entrarán al mismo bundle.
+
+📚 [Supervisor Agent (Agent Bricks)](https://docs.databricks.com/aws/en/generative-ai/agent-bricks/multi-agent-supervisor) · [Subagentes en Genie Agents](https://docs.databricks.com/aws/en/genie-agents/set-up#subagents) · [Cómo funcionan los subagentes](https://docs.databricks.com/aws/en/genie-agents/concepts#subagents)
+
+---
+
+## 8. Próximos pasos propuestos (11:55–12:00)
+
+1. **Taller de trabajo:** tomar 1 agente real del Banco, `bundle generate` y parametrizarlo por catálogo.
+2. **Cargar sus benchmarks actuales** en el bundle y fijar el umbral de la compuerta de calidad.
+3. **Plataforma:**
+   - Definir con el equipo de plataforma los catálogos de Aurum por ambiente y sus *workspace bindings* (Terraform).
+   - Definir el service principal y la federación OIDC con su herramienta de CI (GitHub o Azure DevOps).
+4. **Definir el diseño de Aurum como supervisor:** Agent Bricks o subagentes de Genie, y qué agentes del Banco entran primero.
+
+**Preguntas para cerrar con David / NTT Data**
+
+- ¿Aurum está en el **mismo metastore** que los workspaces actuales del Banco? Si no, el camino es Delta Sharing.
+- ¿Los nombres de tablas y columnas en Aurum coinciden con los de desarrollo? Si no, además del catálogo hay que remapear la definición.
+- ¿Qué herramienta de CI usa el Banco (GitHub o Azure DevOps)?
+- ¿Los agentes actuales son solo Genie, o también hay agentes de código en Model Serving? Eso define Genie benchmarks vs. MLflow evaluation.
+
+---
+
+## Anexo A: estructura del repositorio
+
+```
+bundles_ai/
+├── fevm-setup/                      # PLATAFORMA: preparar un workspace (separado de la demo)
+│   ├── databricks.yml               #   bundle con el job de datos
+│   ├── resources/setup_datos.job.yml
+│   ├── src/01_crear_datos_banca.py  #   datos sintéticos + gobierno de Aurum
+│   └── scripts/
+│       ├── 00_desplegar_todo.sh     #   redespliegue completo en un FEVM nuevo
+│       ├── 01_preparar_datos.sh
+│       └── 02_configurar_cicd.sh    #   service principal + secretos en GitHub
+├── demo/                            # APLICACIÓN: lo que se muestra al cliente
+│   ├── databricks.yml               #   variables + targets dev / qa / prod
+│   ├── resources/*.genie.yml        #   los 3 agentes como código
+│   ├── notebooks/00_guia_presentador.py
+│   └── scripts/
+│       ├── ejecutar_benchmarks.py   #   compuerta de calidad
+│       └── desplegar_supervisor.py  #   supervisor Aurum (paso fuera del bundle)
+├── .github/workflows/               # CI/CD (GitHub exige que esté en la raíz)
+│   ├── ci-validar.yml
+│   └── cd-desplegar.yml
+└── docs/guia_demo.md                # esta guía
+```
+
+## Anexo B: comandos de referencia rápida
+
+```bash
+P=fe-sandbox-bundles
+cd demo
+databricks bundle validate -t dev -p $P            # validar
+databricks bundle deploy   -t dev -p $P            # desplegar
+databricks bundle summary  -t dev -p $P            # ver IDs y URLs
+python3 scripts/ejecutar_benchmarks.py --target dev --profile $P
+python3 scripts/desplegar_supervisor.py --target dev --profile $P
+databricks bundle destroy  -t dev -p $P            # limpiar (pide confirmación)
+```
+
+## Anexo C: limpieza del workspace
+
+> `qa` y `prod` los desplegó el service principal, así que su estado vive en la carpeta del SP.
+> Para destruirlos, ejecuta `bundle destroy -t qa|prod` con las credenciales del SP: exporta
+> `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` y `DATABRICKS_CLIENT_SECRET`, o agrega un workflow manual de limpieza.
+
+```bash
+cd demo && databricks bundle destroy -t dev -p fe-sandbox-bundles
+# Los supervisores se eliminan desde la UI (Agents) o con:
+#   databricks supervisor-agents delete-supervisor-agent supervisor-agents/<id> -p fe-sandbox-bundles
+cd ../fevm-setup && databricks bundle destroy -p fe-sandbox-bundles
+# Los catálogos se eliminan con: DROP CATALOG bdg_dev CASCADE; DROP CATALOG bdg_aurum CASCADE;
+```

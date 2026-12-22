@@ -14,6 +14,7 @@ DATABRICKS_CLIENT_ID / DATABRICKS_CLIENT_SECRET (service principal).
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -74,11 +75,11 @@ def main():
         score = correctas / total
         ok = r.get("eval_run_status") == "DONE" and score >= a.umbral
         fallo |= not ok
-        print(f"{ag['title'][:44]:<45}{correctas:>10}{r.get('num_needs_review', 0):>9}{total:>7}{score:>8.0%}  "
+        nombre = re.sub(r"^\[[^\]]*\]\s*", "", ag["title"])  # quita prefijos [dev ...] / [QA]
+        print(f"{nombre[:44]:<45}{correctas:>10}{r.get('num_needs_review', 0):>9}{total:>7}{score:>8.0%}  "
               f"{'✅ OK' if ok else '❌ BAJO UMBRAL'}")
 
-    resumen_md = Path(DEMO_DIR / "resultado_benchmarks.json")
-    resumen_md.write_text(json.dumps({k: v for k, v in resultados.items()}, indent=2, ensure_ascii=False))
+    (DEMO_DIR / "resultado_benchmarks.json").write_text(json.dumps(resultados, indent=2, ensure_ascii=False))
     if fallo:
         sys.exit(f"\nRegresión detectada: al menos un agente está por debajo del umbral de {a.umbral:.0%}.")
     print(f"\nTodos los agentes superan el umbral de {a.umbral:.0%}. Listo para promover.")
