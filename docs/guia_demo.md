@@ -143,13 +143,28 @@ Abre el **Agente de Riesgo de Crédito [dev]** y haz una pregunta en vivo:
 
 Muestra el SQL generado y que lee de **`bdg_dev.banca.creditos`**.
 
-Cuenta cómo un agente que el Banco ya construyó en la UI se convierte en código:
+Muestra cómo un agente que el Banco ya construyó **en la UI** se convierte en código. Usa el agente **Customer Churn Analysis** (`01f1a185c9771bcb84f62e3176e140e0`), que fue creado a mano en el workspace.
+
+Hazlo en una **carpeta aparte**, no en `demo/`: `generate` escribe archivos en el bundle donde lo corres.
 
 ```bash
-databricks bundle generate genie-space --existing-space-id <ID> -p free-edition
+mkdir -p /tmp/rescate_agente && cd /tmp/rescate_agente
+printf 'bundle:\n  name: rescate_agente\ninclude:\n  - resources/*.yml\ntargets:\n  dev:\n    default: true\n' > databricks.yml
+
+databricks bundle generate genie-space --existing-id 01f1a185c9771bcb84f62e3176e140e0 -p free-edition
+
+cat resources/customer_churn_analysis.genie_space.yml
+head -40 src/customer_churn_analysis.geniespace.json
 ```
 
-Este comando escribe el recurso YAML y el archivo `.geniespace.json`. Es el camino para "rescatar" los agentes actuales del Banco.
+Resultado:
+
+- `resources/customer_churn_analysis.genie_space.yml`: el recurso, con `title`, `warehouse_id` y `file_path`.
+- `src/customer_churn_analysis.geniespace.json`: la definición completa del agente (tablas, columnas, instrucciones, SQL de ejemplo).
+
+**Mensaje:** este es el camino para "rescatar" los agentes actuales del Banco. Lo generado trae el `warehouse_id` fijo y el catálogo escrito dentro del JSON. **El siguiente paso** es lo que ya ves en `demo/`: pasar la definición a YAML *inline* y reemplazar catálogo y warehouse por `${var.catalogo}` y `${var.warehouse_id}`. Así queda independiente del ambiente.
+
+> Tip: con `--watch`, el comando se queda escuchando y actualiza los archivos cada vez que alguien edita el agente en la UI.
 
 📚 [`bundle generate`](https://docs.databricks.com/aws/en/dev-tools/cli/bundle-commands) · [Migrar recursos existentes a un bundle](https://docs.databricks.com/aws/en/dev-tools/bundles/migrate-resources)
 

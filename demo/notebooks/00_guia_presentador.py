@@ -119,7 +119,7 @@ display(spark.sql(f"SHOW GRANTS ON SCHEMA {AURUM}.{ESQ}"))
 # MAGIC 🎯 En una terminal:
 # MAGIC ```bash
 # MAGIC # Convertir un agente existente (creado en la UI) en código
-# MAGIC databricks bundle generate genie-space --existing-space-id <ID> -p free-edition
+# MAGIC databricks bundle generate genie-space --existing-id <ID> -p free-edition   # en una carpeta aparte, no en demo/
 # MAGIC
 # MAGIC # Ver a qué tablas apunta cada agente en cada ambiente, sin desplegar
 # MAGIC cd demo
