@@ -21,6 +21,7 @@
 | ☐ | Último run de GitHub Actions en verde | Pestaña **Actions** del repo |
 | ☐ | Supervisor de prod en estado *Online* (tarda ~10 min la primera vez) | **Agents** → *Aurum · Agente Transversal [prod]* |
 | ☐ | Pestañas abiertas | Repo en GitHub, `demo/databricks.yml`, un agente dev y su par en prod, Actions |
+| ☐ | **No** estar en el grupo `bdg_pii_autorizados` (para que la cédula salga enmascarada) | `./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles estado` → *(ninguno)* |
 | ☐ | (Opcional) Preview **Subagents in Genie Agents** activado | Admin → **Previews** |
 
 **Redesplegar todo en un FEVM nuevo** (≈10 min):
@@ -92,7 +93,7 @@ databricks auth login --host https://<nuevo-workspace> --profile <perfil>
 | Catálogo | Qué representa | Volumen | Gobierno |
 |---|---|---|---|
 | `bdg_dev.banca` | Tablas aisladas de desarrollo (lo de hoy) | 2.000 clientes | Ninguno |
-| `bdg_aurum.banca` | Datos centrales de Aurum | 25.000 clientes | Comentarios, etiquetas, máscara de cédula, permisos para el negocio |
+| `bdg_aurum.banca` | Datos centrales de Aurum | 25.000 clientes | Comentarios, etiquetas, máscara de cédula (solo `bdg_pii_autorizados` la ve completa), permisos para el negocio |
 
 Tablas: `clientes`, `creditos`, `cuentas`, `tarjetas`, `transacciones_tarjeta`.
 
@@ -199,7 +200,19 @@ Después abre el mismo agente en **producción** y haz la misma pregunta:
 
 - **Los números cambian:** son los datos de Aurum.
 - **El SQL apunta a `bdg_aurum.banca`.**
-- **El gobierno viaja con los datos.** Pregunta: *"Muéstrame la identificación y el nombre de 5 clientes"*. Para usuarios no administradores, la cédula sale **enmascarada** (`*******123`) por la máscara de columna de Unity Catalog; el agente no tuvo que hacer nada.
+- **El gobierno viaja con los datos.** Demuéstralo en vivo en el agente de **producción** (lee `bdg_aurum`):
+  1. Pregunta: *"Muéstrame la identificación y el nombre de 5 clientes"*. La cédula sale **enmascarada** (`*******123`), aunque seas admin. La máscara de Unity Catalog solo muestra la cédula completa a los miembros del grupo `bdg_pii_autorizados`, que empieza vacío.
+  2. Agrégate al grupo: **Settings → Identity and access → Groups → `bdg_pii_autorizados` → Add members**. O en una terminal:
+     ```bash
+     ./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles agregar
+     ```
+  3. ⏱️ **El cambio tarda ~1–2 minutos** en aplicarse en el warehouse (medido: 90 s). Usa ese tiempo para explicar la función de máscara en Catalog Explorer (`bdg_aurum.banca.clientes` → columna `identificacion` → *Column mask*).
+  4. Repite la pregunta en el **mismo** agente, en una conversación nueva: ahora la cédula sale completa. El agente no cambió; cambió la identidad.
+  5. Quítate del grupo al terminar (`... quitar`) para dejar la demo lista para la próxima vez.
+
+  > Para verificar desde la terminal: `./fevm-setup/scripts/04_acceso_pii.sh fe-sandbox-bundles estado`.
+  >
+  > En el cliente, `bdg_pii_autorizados` sería un grupo de cuenta (por ejemplo, sincronizado desde Entra ID) y la máscara usaría `is_account_group_member(...)`.
 
 📚 [Comandos de bundle (validate / deploy / summary / destroy)](https://docs.databricks.com/aws/en/dev-tools/cli/bundle-commands) · [Filtros de fila y máscaras de columna](https://docs.databricks.com/aws/en/data-governance/unity-catalog/row-and-column-filters) · [Etiquetas en Unity Catalog](https://docs.databricks.com/aws/en/database-objects/tags)
 
@@ -405,7 +418,8 @@ bundles_ai/
 │       ├── 00_desplegar_todo.sh     #   redespliegue completo en un FEVM nuevo
 │       ├── 01_preparar_datos.sh
 │       ├── 02_configurar_cicd.sh    #   service principal + secretos en GitHub
-│       └── 03_configurar_runner.sh  #   runner self-hosted de GitHub Actions (si no hay hospedados)
+│       ├── 03_configurar_runner.sh  #   runner self-hosted de GitHub Actions (si no hay hospedados)
+│       └── 04_acceso_pii.sh         #   agregar / quitarte del grupo PII (demo de la máscara)
 ├── demo/                            # APLICACIÓN: lo que se muestra al cliente
 │   ├── databricks.yml               #   variables + targets dev / qa / prod
 │   ├── resources/*.genie.yml        #   los 3 agentes como código

@@ -14,6 +14,7 @@
 # MAGIC | `semilla` | Texto que cambia la distribución de los datos entre ambientes |
 # MAGIC | `gobernado` | `true` = aplica la capa de gobierno de Aurum (comentarios, etiquetas, máscara de PII, permisos) |
 # MAGIC | `grupo_lectores` | Grupo que recibe permisos de lectura cuando `gobernado=true` |
+# MAGIC | `grupo_pii` | Grupo (del workspace) autorizado a ver la cédula completa; el resto la ve enmascarada |
 
 # COMMAND ----------
 
@@ -23,6 +24,7 @@ dbutils.widgets.text("num_clientes", "2000")
 dbutils.widgets.text("semilla", "dev")
 dbutils.widgets.text("gobernado", "false")
 dbutils.widgets.text("grupo_lectores", "account users")
+dbutils.widgets.text("grupo_pii", "bdg_pii_autorizados")
 
 catalogo = dbutils.widgets.get("catalogo")
 esquema = dbutils.widgets.get("esquema")
@@ -30,6 +32,7 @@ n = int(dbutils.widgets.get("num_clientes"))
 s = dbutils.widgets.get("semilla").replace("'", "")
 gobernado = dbutils.widgets.get("gobernado").lower() == "true"
 grupo = dbutils.widgets.get("grupo_lectores")
+grupo_pii = dbutils.widgets.get("grupo_pii").replace("'", "")
 
 print(f"Destino: {catalogo}.{esquema} | clientes={n} | semilla={s} | gobernado={gobernado}")
 
@@ -230,7 +233,7 @@ for t in ["clientes", "creditos", "cuentas", "tarjetas", "transacciones_tarjeta"
 if gobernado:
     comentarios = {
         "clientes": ("Maestro de clientes del banco (fuente: Aurum).", {
-            "identificacion": "Cédula/RUC del cliente. Dato personal: enmascarado salvo para administradores.",
+            "identificacion": "Cédula/RUC del cliente. Dato personal: solo visible completo para el grupo autorizado de PII.",
             "segmento": "Segmento comercial: Personas, Pymes, Corporativo, Banca Privada.",
             "provincia": "Provincia de residencia del cliente en Ecuador.",
             "ingreso_mensual": "Ingreso mensual declarado en USD.",
@@ -259,11 +262,19 @@ if gobernado:
         except Exception as e:  # algunas cuentas restringen etiquetas con políticas
             print(f"Etiquetas omitidas en {tabla}: {e}")
 
-    spark.sql("""
+    # Grupo del workspace autorizado a ver PII. Se crea vacío: ni los administradores ven la cédula
+    # hasta que alguien los agrega explícitamente (así se demuestra la máscara en vivo).
+    from databricks.sdk import WorkspaceClient
+    w = WorkspaceClient()
+    if not list(w.groups.list(filter=f'displayName eq "{grupo_pii}"')):
+        w.groups.create(display_name=grupo_pii)
+        print(f"Grupo {grupo_pii} creado (vacío).")
+
+    spark.sql(f"""
       CREATE OR REPLACE FUNCTION mascara_identificacion(valor STRING)
       RETURNS STRING
-      COMMENT 'Muestra la cédula completa solo a administradores; al resto, los últimos 3 dígitos.'
-      RETURN CASE WHEN is_member('admins') THEN valor
+      COMMENT 'Cédula completa solo para miembros de {grupo_pii}; al resto, los últimos 3 dígitos.'
+      RETURN CASE WHEN is_member('{grupo_pii}') THEN valor
                   ELSE concat('*******', right(valor, 3)) END
     """)
     spark.sql("ALTER TABLE clientes ALTER COLUMN identificacion SET MASK mascara_identificacion")
