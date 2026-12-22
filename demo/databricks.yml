@@ -1,0 +1,60 @@
+# ---------------------------------------------------------------------------
+# Demo: Agentes de analítica del Banco empaquetados como código.
+#
+# Idea central: el AGENTE es código versionado; el AMBIENTE es configuración.
+# La misma definición de los agentes (instrucciones, SQL de ejemplo, benchmarks)
+# se despliega a dev, qa y prod. Solo cambian las variables de cada target:
+# catálogo, esquema, warehouse y nombre del ambiente.
+# ---------------------------------------------------------------------------
+bundle:
+  name: bdg_agentes_analitica
+
+include:
+  - resources/*.yml
+
+variables:
+  catalogo:
+    description: Catálogo de Unity Catalog al que apuntan los agentes
+  esquema:
+    description: Esquema con las tablas de banca
+    default: banca
+  ambiente:
+    description: Nombre legible del ambiente (aparece en la descripción de los agentes)
+  warehouse_id:
+    description: SQL warehouse que ejecuta las consultas de Genie
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+  grupo_negocio:
+    description: Grupo de usuarios de negocio que puede usar los agentes
+    default: users
+
+targets:
+  # Ambiente personal del desarrollador: tablas aisladas de desarrollo.
+  # mode: development agrega el prefijo "[dev <usuario>]" y despliega en la carpeta del usuario.
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalogo: bdg_dev
+      ambiente: Desarrollo
+
+  # Pre-producción: los MISMOS agentes, ahora contra los datos gobernados de Aurum.
+  # Aquí corren los benchmarks de regresión antes de promover a producción.
+  qa:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    presets:
+      name_prefix: "[QA] "
+    variables:
+      catalogo: bdg_aurum
+      ambiente: QA (datos Aurum)
+
+  # Producción: datos centralizados y gobernados por Aurum, publicado al negocio.
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalogo: bdg_aurum
+      ambiente: Producción (datos Aurum)

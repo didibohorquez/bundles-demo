@@ -1,0 +1,36 @@
+# ---------------------------------------------------------------------------
+# fevm-setup: preparación del ENTORNO (lado plataforma), separado de la demo.
+#
+# Crea los catálogos que simulan los dos mundos del Banco:
+#   - bdg_dev   -> tablas aisladas de desarrollo (lo que usan hoy los agentes)
+#   - bdg_aurum -> datos centralizados y gobernados por el proyecto Aurum
+#
+# En un cliente real, esta capa normalmente vive en Terraform (catálogos,
+# grants, service principals). Aquí usamos un bundle + un job para que sea
+# fácil de redesplegar en un FEVM nuevo.
+# ---------------------------------------------------------------------------
+bundle:
+  name: bdg_fevm_setup
+
+include:
+  - resources/*.yml
+
+variables:
+  catalogo_dev:
+    description: Catálogo con las tablas aisladas de desarrollo
+    default: bdg_dev
+  catalogo_aurum:
+    description: Catálogo central y gobernado (Aurum)
+    default: bdg_aurum
+  esquema:
+    description: Esquema de las tablas de banca en ambos catálogos
+    default: banca
+  grupo_lectores:
+    description: Grupo de negocio con lectura sobre Aurum
+    default: account users
+
+targets:
+  fevm:
+    default: true
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

@@ -1,0 +1,152 @@
+# Agente de Riesgo de Crédito: cartera, mora y calificación.
+# Toda referencia a tablas usa ${var.catalogo}.${var.esquema}: así el mismo agente
+# apunta a bdg_dev (desarrollo) o a bdg_aurum (Aurum) sin reconstruirlo.
+resources:
+  genie_spaces:
+    agente_riesgo_credito:
+      title: "Agente de Riesgo de Crédito"
+      description: >-
+        Responde preguntas sobre la cartera de créditos: saldos, mora, índice de morosidad y
+        calificación de riesgo. Ambiente: ${var.ambiente} · Datos: ${var.catalogo}.${var.esquema}
+      warehouse_id: ${var.warehouse_id}
+      permissions:
+        - group_name: ${var.grupo_negocio}
+          level: CAN_RUN
+      serialized_space:
+        version: 2
+        config:
+          sample_questions:
+            - id: "1a000000000000000000000000000001"
+              question: ["¿Cuál es el índice de morosidad por producto?"]
+            - id: "1a000000000000000000000000000002"
+              question: ["¿Qué provincias concentran la mayor cartera vencida?"]
+            - id: "1a000000000000000000000000000003"
+              question: ["¿Cómo se distribuye la cartera activa por calificación de riesgo?"]
+        data_sources:
+          tables:
+            - identifier: ${var.catalogo}.${var.esquema}.clientes
+            - identifier: ${var.catalogo}.${var.esquema}.creditos
+        instructions:
+          text_instructions:
+            - id: "1c000000000000000000000000000001"
+              content:
+                - "Eres el Agente de Riesgo de Crédito del banco. Responde siempre en español; los montos están en USD."
+                - "Cartera bruta = SUM(saldo_capital) de los créditos con estado 'Vigente' o 'Vencido'. Los créditos 'Castigado' y 'Cancelado' NO forman parte de la cartera bruta."
+                - "Créditos activos = créditos con estado 'Vigente' o 'Vencido'."
+                - "Cartera vencida = SUM(saldo_capital) de los créditos con estado 'Vencido' (31 a 180 días de mora)."
+                - "Índice de morosidad (%) = 100 * cartera vencida / cartera bruta."
+                - "Calificaciones: A1-A3 riesgo normal, B1-B2 riesgo potencial, C1-C2 deficiente, D dudoso recaudo, E pérdida."
+                - "Para segmento o provincia, une creditos con clientes por id_cliente."
+                - "Redondea montos y porcentajes a 2 decimales."
+          example_question_sqls:
+            - id: "1b000000000000000000000000000001"
+              question: ["¿Cuál es el saldo de la cartera bruta por producto?"]
+              sql:
+                - >-
+                  SELECT producto, ROUND(SUM(saldo_capital), 2) AS cartera_bruta
+                  FROM ${var.catalogo}.${var.esquema}.creditos
+                  WHERE estado IN ('Vigente', 'Vencido')
+                  GROUP BY producto ORDER BY cartera_bruta DESC
+            - id: "1b000000000000000000000000000002"
+              question: ["¿Cuál es el índice de morosidad por segmento de cliente?"]
+              sql:
+                - >-
+                  SELECT cl.segmento,
+                  ROUND(100 * SUM(CASE WHEN c.estado = 'Vencido' THEN c.saldo_capital ELSE 0 END) / SUM(c.saldo_capital), 2) AS indice_morosidad_pct
+                  FROM ${var.catalogo}.${var.esquema}.creditos c
+                  JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                  WHERE c.estado IN ('Vigente', 'Vencido')
+                  GROUP BY cl.segmento ORDER BY indice_morosidad_pct DESC
+            - id: "1b000000000000000000000000000003"
+              question: ["¿Cuántos créditos y qué monto se desembolsaron por mes en 2026?"]
+              sql:
+                - >-
+                  SELECT date_trunc('MONTH', fecha_desembolso) AS mes, COUNT(*) AS num_creditos,
+                  ROUND(SUM(monto_desembolsado), 2) AS monto_desembolsado
+                  FROM ${var.catalogo}.${var.esquema}.creditos
+                  WHERE year(fecha_desembolso) = 2026
+                  GROUP BY 1 ORDER BY 1
+          join_specs:
+            - id: "1d000000000000000000000000000001"
+              left:
+                identifier: ${var.catalogo}.${var.esquema}.clientes
+                alias: clientes
+              right:
+                identifier: ${var.catalogo}.${var.esquema}.creditos
+                alias: creditos
+              sql:
+                - "`clientes`.`id_cliente` = `creditos`.`id_cliente`"
+                - "--rt=FROM_RELATIONSHIP_TYPE_ONE_TO_MANY--"
+        benchmarks:
+          questions:
+            - id: "1e000000000000000000000000000001"
+              question: ["¿Cuál es el índice de morosidad por producto?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT producto,
+                      ROUND(100 * SUM(CASE WHEN estado = 'Vencido' THEN saldo_capital ELSE 0 END) / SUM(saldo_capital), 2) AS indice_morosidad_pct
+                      FROM ${var.catalogo}.${var.esquema}.creditos
+                      WHERE estado IN ('Vigente', 'Vencido') GROUP BY producto ORDER BY producto
+            - id: "1e000000000000000000000000000002"
+              question: ["¿Cuál es la cartera bruta total del banco?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT ROUND(SUM(saldo_capital), 2) AS cartera_bruta
+                      FROM ${var.catalogo}.${var.esquema}.creditos WHERE estado IN ('Vigente', 'Vencido')
+            - id: "1e000000000000000000000000000003"
+              question: ["¿Cuántos créditos activos hay por calificación de riesgo?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT calificacion, COUNT(*) AS num_creditos
+                      FROM ${var.catalogo}.${var.esquema}.creditos
+                      WHERE estado IN ('Vigente', 'Vencido') GROUP BY calificacion ORDER BY calificacion
+            - id: "1e000000000000000000000000000004"
+              question: ["¿Cuál es el monto total desembolsado por año?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT year(fecha_desembolso) AS anio, ROUND(SUM(monto_desembolsado), 2) AS monto_desembolsado
+                      FROM ${var.catalogo}.${var.esquema}.creditos GROUP BY 1 ORDER BY 1
+            - id: "1e000000000000000000000000000005"
+              question: ["¿Qué provincia tiene la mayor cartera vencida?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT cl.provincia, ROUND(SUM(c.saldo_capital), 2) AS cartera_vencida
+                      FROM ${var.catalogo}.${var.esquema}.creditos c
+                      JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                      WHERE c.estado = 'Vencido' GROUP BY cl.provincia ORDER BY cartera_vencida DESC LIMIT 1
+            - id: "1e000000000000000000000000000006"
+              question: ["¿Cuál es la tasa de interés promedio de todos los créditos, por producto?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT producto, ROUND(AVG(tasa_interes), 2) AS tasa_promedio
+                      FROM ${var.catalogo}.${var.esquema}.creditos GROUP BY producto ORDER BY producto
+            - id: "1e000000000000000000000000000007"
+              question: ["¿Cuántos créditos castigados hay y cuál es su saldo total?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT COUNT(*) AS num_creditos, ROUND(SUM(saldo_capital), 2) AS saldo_total
+                      FROM ${var.catalogo}.${var.esquema}.creditos WHERE estado = 'Castigado'
+            - id: "1e000000000000000000000000000008"
+              question: ["¿Cuál es el índice de morosidad del segmento Pymes?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT ROUND(100 * SUM(CASE WHEN c.estado = 'Vencido' THEN c.saldo_capital ELSE 0 END) / SUM(c.saldo_capital), 2) AS indice_morosidad_pct
+                      FROM ${var.catalogo}.${var.esquema}.creditos c
+                      JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                      WHERE c.estado IN ('Vigente', 'Vencido') AND cl.segmento = 'Pymes'

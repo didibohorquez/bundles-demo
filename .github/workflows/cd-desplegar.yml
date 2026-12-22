@@ -1,0 +1,76 @@
+# CD: promoción de los agentes entre ambientes.
+#
+#   push a main        -> despliega a QA (datos Aurum) y corre los benchmarks de regresión
+#   tag v* (release)   -> QA + benchmarks y, si pasan, PRODUCCIÓN + supervisor Aurum
+#   ejecución manual   -> igual que push, con opción de promover a producción
+#
+# Se despliega como el service principal sp-bundles-ai-cicd (OAuth M2M).
+name: "CD · Desplegar agentes (QA → Producción)"
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      promover_a_prod:
+        description: "¿Promover a producción después de QA?"
+        type: boolean
+        default: false
+
+concurrency:
+  group: cd-agentes
+  cancel-in-progress: false
+
+env:
+  DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+  DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+  DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+  UMBRAL_BENCHMARKS: "0.75"
+
+jobs:
+  qa:
+    name: "QA: desplegar + pruebas de regresión"
+    runs-on: ubuntu-latest
+    environment: qa
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Validar
+        run: databricks bundle validate -t qa --strict
+      - name: Desplegar a QA
+        run: databricks bundle deploy -t qa --auto-approve
+      - name: Benchmarks de regresión (compuerta de calidad)
+        run: python3 scripts/ejecutar_benchmarks.py --target qa --umbral "$UMBRAL_BENCHMARKS"
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-qa
+          path: demo/resultado_benchmarks.json
+          if-no-files-found: ignore
+
+  prod:
+    name: "Producción: desplegar + supervisor Aurum"
+    needs: qa
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.promover_a_prod
+    runs-on: ubuntu-latest
+    environment: produccion
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Desplegar a producción
+        run: databricks bundle deploy -t prod --auto-approve
+      - name: Crear / actualizar supervisor Aurum (paso fuera del bundle)
+        run: python3 scripts/desplegar_supervisor.py --target prod
+      - name: Resumen del despliegue
+        run: |
+          echo "## Agentes en producción (${GITHUB_REF_NAME})" >> "$GITHUB_STEP_SUMMARY"
+          databricks bundle summary -t prod -o json \
+            | jq -r '.resources.genie_spaces[] | "- [\(.title)](\(.url))"' >> "$GITHUB_STEP_SUMMARY"

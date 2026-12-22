@@ -1,0 +1,144 @@
+# Agente de Captaciones: cuentas de ahorro, corrientes y depósitos a plazo.
+resources:
+  genie_spaces:
+    agente_captaciones:
+      title: "Agente de Captaciones"
+      description: >-
+        Responde preguntas sobre captaciones: saldos de cuentas de ahorro, corrientes y depósitos
+        a plazo, aperturas por canal y concentración por segmento y provincia.
+        Ambiente: ${var.ambiente} · Datos: ${var.catalogo}.${var.esquema}
+      warehouse_id: ${var.warehouse_id}
+      permissions:
+        - group_name: ${var.grupo_negocio}
+          level: CAN_RUN
+      serialized_space:
+        version: 2
+        config:
+          sample_questions:
+            - id: "2a000000000000000000000000000001"
+              question: ["¿Cuál es el saldo total de captaciones por tipo de cuenta?"]
+            - id: "2a000000000000000000000000000002"
+              question: ["¿Qué canal de apertura fue el más usado en 2026?"]
+            - id: "2a000000000000000000000000000003"
+              question: ["¿Cómo se distribuyen las captaciones por provincia?"]
+        data_sources:
+          tables:
+            - identifier: ${var.catalogo}.${var.esquema}.clientes
+            - identifier: ${var.catalogo}.${var.esquema}.cuentas
+        instructions:
+          text_instructions:
+            - id: "2c000000000000000000000000000001"
+              content:
+                - "Eres el Agente de Captaciones del banco. Responde siempre en español; los montos están en USD."
+                - "Captaciones totales = SUM(saldo) de todas las cuentas (Ahorros, Corriente y Depósito a Plazo), en cualquier estado, salvo que se pida filtrar."
+                - "Cuentas activas = estado 'Activa'; inactivas = estado 'Inactiva'; bloqueadas = estado 'Bloqueada'."
+                - "Depósitos a plazo = tipo_cuenta 'Depósito a Plazo'."
+                - "Para aperturas por periodo usa fecha_apertura."
+                - "Para segmento o provincia, une cuentas con clientes por id_cliente."
+                - "Redondea montos y porcentajes a 2 decimales."
+          example_question_sqls:
+            - id: "2b000000000000000000000000000001"
+              question: ["¿Cuál es el saldo total por estado de la cuenta?"]
+              sql:
+                - >-
+                  SELECT estado, ROUND(SUM(saldo), 2) AS saldo_total
+                  FROM ${var.catalogo}.${var.esquema}.cuentas GROUP BY estado ORDER BY saldo_total DESC
+            - id: "2b000000000000000000000000000002"
+              question: ["¿Cuáles son las captaciones por segmento y tipo de cuenta?"]
+              sql:
+                - >-
+                  SELECT cl.segmento, c.tipo_cuenta, ROUND(SUM(c.saldo), 2) AS saldo_total
+                  FROM ${var.catalogo}.${var.esquema}.cuentas c
+                  JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                  GROUP BY cl.segmento, c.tipo_cuenta ORDER BY cl.segmento, c.tipo_cuenta
+            - id: "2b000000000000000000000000000003"
+              question: ["¿Cuántas cuentas se abrieron por año y canal?"]
+              sql:
+                - >-
+                  SELECT year(fecha_apertura) AS anio, canal_apertura, COUNT(*) AS num_cuentas
+                  FROM ${var.catalogo}.${var.esquema}.cuentas GROUP BY 1, 2 ORDER BY 1, 2
+          join_specs:
+            - id: "2d000000000000000000000000000001"
+              left:
+                identifier: ${var.catalogo}.${var.esquema}.clientes
+                alias: clientes
+              right:
+                identifier: ${var.catalogo}.${var.esquema}.cuentas
+                alias: cuentas
+              sql:
+                - "`clientes`.`id_cliente` = `cuentas`.`id_cliente`"
+                - "--rt=FROM_RELATIONSHIP_TYPE_ONE_TO_MANY--"
+        benchmarks:
+          questions:
+            - id: "2e000000000000000000000000000001"
+              question: ["¿Cuál es el saldo total de captaciones por tipo de cuenta?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT tipo_cuenta, ROUND(SUM(saldo), 2) AS saldo_total
+                      FROM ${var.catalogo}.${var.esquema}.cuentas GROUP BY tipo_cuenta ORDER BY tipo_cuenta
+            - id: "2e000000000000000000000000000002"
+              question: ["¿Cuántas cuentas se abrieron por canal en 2026?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT canal_apertura, COUNT(*) AS num_cuentas
+                      FROM ${var.catalogo}.${var.esquema}.cuentas
+                      WHERE year(fecha_apertura) = 2026 GROUP BY canal_apertura ORDER BY canal_apertura
+            - id: "2e000000000000000000000000000003"
+              question: ["¿Cuál es el saldo promedio de las cuentas de ahorros por segmento de cliente?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT cl.segmento, ROUND(AVG(c.saldo), 2) AS saldo_promedio
+                      FROM ${var.catalogo}.${var.esquema}.cuentas c
+                      JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                      WHERE c.tipo_cuenta = 'Ahorros' GROUP BY cl.segmento ORDER BY cl.segmento
+            - id: "2e000000000000000000000000000004"
+              question: ["¿Qué provincia concentra el mayor saldo en depósitos a plazo?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT cl.provincia, ROUND(SUM(c.saldo), 2) AS saldo_total
+                      FROM ${var.catalogo}.${var.esquema}.cuentas c
+                      JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                      WHERE c.tipo_cuenta = 'Depósito a Plazo' GROUP BY cl.provincia ORDER BY saldo_total DESC LIMIT 1
+            - id: "2e000000000000000000000000000005"
+              question: ["¿Cuántos clientes tienen más de una cuenta?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT COUNT(*) AS num_clientes FROM (
+                      SELECT id_cliente FROM ${var.catalogo}.${var.esquema}.cuentas
+                      GROUP BY id_cliente HAVING COUNT(*) > 1)
+            - id: "2e000000000000000000000000000006"
+              question: ["¿Cuántas cuentas inactivas hay y cuál es su saldo total?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT COUNT(*) AS num_cuentas, ROUND(SUM(saldo), 2) AS saldo_total
+                      FROM ${var.catalogo}.${var.esquema}.cuentas WHERE estado = 'Inactiva'
+            - id: "2e000000000000000000000000000007"
+              question: ["¿Cuál es el saldo total de captaciones por segmento de cliente?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT cl.segmento, ROUND(SUM(c.saldo), 2) AS saldo_total
+                      FROM ${var.catalogo}.${var.esquema}.cuentas c
+                      JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
+                      GROUP BY cl.segmento ORDER BY cl.segmento
+            - id: "2e000000000000000000000000000008"
+              question: ["¿Qué porcentaje de las cuentas abiertas en 2026 se abrió por Banca Móvil?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT ROUND(100 * SUM(CASE WHEN canal_apertura = 'Banca Móvil' THEN 1 ELSE 0 END) / COUNT(*), 2) AS pct_banca_movil
+                      FROM ${var.catalogo}.${var.esquema}.cuentas WHERE year(fecha_apertura) = 2026

@@ -1,0 +1,33 @@
+# CI: en cada Pull Request se valida que el bundle de la demo sea correcto para
+# TODOS los ambientes. Nada se despliega aquí.
+name: "CI · Validar bundle de agentes"
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validar:
+    name: "Validar target ${{ matrix.target }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [dev, qa, prod]
+    defaults:
+      run:
+        working-directory: demo
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Validar bundle
+        run: databricks bundle validate -t ${{ matrix.target }} --strict
+      - name: Mostrar a qué catálogo apunta cada agente
+        run: |
+          databricks bundle validate -t ${{ matrix.target }} -o json \
+            | jq -r '.resources.genie_spaces[] | "\(.title) -> \(.serialized_space | fromjson | [.data_sources.tables[].identifier] | join(", "))"'

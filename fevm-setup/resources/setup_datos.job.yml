@@ -1,0 +1,28 @@
+resources:
+  jobs:
+    bdg_setup_datos:
+      name: "BdG Demo · Preparar datos (dev + Aurum)"
+      description: >-
+        Crea los catálogos ${var.catalogo_dev} y ${var.catalogo_aurum} con datos bancarios
+        sintéticos y aplica la capa de gobierno de Aurum. Idempotente: se puede volver a ejecutar.
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: datos_dev
+          notebook_task:
+            notebook_path: ../src/01_crear_datos_banca.py
+            base_parameters:
+              catalogo: ${var.catalogo_dev}
+              esquema: ${var.esquema}
+              num_clientes: "2000"
+              semilla: "dev"
+              gobernado: "false"
+        - task_key: datos_aurum
+          notebook_task:
+            notebook_path: ../src/01_crear_datos_banca.py
+            base_parameters:
+              catalogo: ${var.catalogo_aurum}
+              esquema: ${var.esquema}
+              num_clientes: "25000"
+              semilla: "aurum"
+              gobernado: "true"
+              grupo_lectores: ${var.grupo_lectores}

@@ -1,0 +1,153 @@
+# Agente de Tarjetas: consumo, utilización de cupo y fraude.
+resources:
+  genie_spaces:
+    agente_tarjetas:
+      title: "Agente de Tarjetas"
+      description: >-
+        Responde preguntas sobre tarjetas de crédito y débito: consumo por categoría y canal,
+        utilización de cupo, ticket promedio y fraude.
+        Ambiente: ${var.ambiente} · Datos: ${var.catalogo}.${var.esquema}
+      warehouse_id: ${var.warehouse_id}
+      permissions:
+        - group_name: ${var.grupo_negocio}
+          level: CAN_RUN
+      serialized_space:
+        version: 2
+        config:
+          sample_questions:
+            - id: "3a000000000000000000000000000001"
+              question: ["¿Cuál es el consumo por categoría de comercio?"]
+            - id: "3a000000000000000000000000000002"
+              question: ["¿Cuál es la tasa de fraude por canal?"]
+            - id: "3a000000000000000000000000000003"
+              question: ["¿Cuál es la utilización promedio del cupo por marca?"]
+        data_sources:
+          tables:
+            - identifier: ${var.catalogo}.${var.esquema}.clientes
+            - identifier: ${var.catalogo}.${var.esquema}.tarjetas
+            - identifier: ${var.catalogo}.${var.esquema}.transacciones_tarjeta
+        instructions:
+          text_instructions:
+            - id: "3c000000000000000000000000000001"
+              content:
+                - "Eres el Agente de Tarjetas del banco. Responde siempre en español; los montos están en USD."
+                - "Consumo = SUM(monto) de transacciones_tarjeta. Las transacciones cubren de enero a noviembre de 2026."
+                - "Ticket promedio = AVG(monto) de transacciones_tarjeta."
+                - "Tasa de fraude (%) = 100 * número de transacciones con es_fraude = true / número total de transacciones. Se calcula por número de transacciones, no por monto, salvo que se pida explícitamente."
+                - "Transacciones internacionales = pais distinto de 'Ecuador'."
+                - "Utilización de cupo (%) = 100 * saldo_utilizado / cupo, solo para tarjetas con tipo_tarjeta 'Crédito'."
+                - "Para segmento o provincia, une con clientes por id_cliente."
+                - "Redondea montos y porcentajes a 2 decimales."
+          example_question_sqls:
+            - id: "3b000000000000000000000000000001"
+              question: ["¿Cuál es el consumo mensual por canal?"]
+              sql:
+                - >-
+                  SELECT date_trunc('MONTH', fecha_transaccion) AS mes, canal, ROUND(SUM(monto), 2) AS consumo
+                  FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta GROUP BY 1, 2 ORDER BY 1, 2
+            - id: "3b000000000000000000000000000002"
+              question: ["¿Cuáles son las 5 categorías con más transacciones fraudulentas?"]
+              sql:
+                - >-
+                  SELECT categoria_comercio, COUNT(*) AS num_fraudes
+                  FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta
+                  WHERE es_fraude = true GROUP BY categoria_comercio ORDER BY num_fraudes DESC LIMIT 5
+            - id: "3b000000000000000000000000000003"
+              question: ["¿Cuál es la utilización promedio del cupo por segmento de cliente?"]
+              sql:
+                - >-
+                  SELECT cl.segmento, ROUND(AVG(100 * t.saldo_utilizado / t.cupo), 2) AS utilizacion_pct
+                  FROM ${var.catalogo}.${var.esquema}.tarjetas t
+                  JOIN ${var.catalogo}.${var.esquema}.clientes cl ON t.id_cliente = cl.id_cliente
+                  WHERE t.tipo_tarjeta = 'Crédito' GROUP BY cl.segmento ORDER BY utilizacion_pct DESC
+          join_specs:
+            - id: "3d000000000000000000000000000001"
+              left:
+                identifier: ${var.catalogo}.${var.esquema}.clientes
+                alias: clientes
+              right:
+                identifier: ${var.catalogo}.${var.esquema}.tarjetas
+                alias: tarjetas
+              sql:
+                - "`clientes`.`id_cliente` = `tarjetas`.`id_cliente`"
+                - "--rt=FROM_RELATIONSHIP_TYPE_ONE_TO_MANY--"
+            - id: "3d000000000000000000000000000002"
+              left:
+                identifier: ${var.catalogo}.${var.esquema}.tarjetas
+                alias: tarjetas
+              right:
+                identifier: ${var.catalogo}.${var.esquema}.transacciones_tarjeta
+                alias: transacciones_tarjeta
+              sql:
+                - "`tarjetas`.`id_tarjeta` = `transacciones_tarjeta`.`id_tarjeta`"
+                - "--rt=FROM_RELATIONSHIP_TYPE_ONE_TO_MANY--"
+        benchmarks:
+          questions:
+            - id: "3e000000000000000000000000000001"
+              question: ["¿Cuál es el monto total de consumo por categoría de comercio?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT categoria_comercio, ROUND(SUM(monto), 2) AS consumo
+                      FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta
+                      GROUP BY categoria_comercio ORDER BY consumo DESC
+            - id: "3e000000000000000000000000000002"
+              question: ["¿Cuántas transacciones fraudulentas hubo por canal?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT canal, COUNT(*) AS num_fraudes
+                      FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta
+                      WHERE es_fraude = true GROUP BY canal ORDER BY canal
+            - id: "3e000000000000000000000000000003"
+              question: ["¿Cuál es la tasa de fraude en las transacciones internacionales?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT ROUND(100 * SUM(CASE WHEN es_fraude THEN 1 ELSE 0 END) / COUNT(*), 2) AS tasa_fraude_pct
+                      FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta WHERE pais <> 'Ecuador'
+            - id: "3e000000000000000000000000000004"
+              question: ["¿Cuál es la utilización promedio del cupo de las tarjetas de crédito por marca?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT marca, ROUND(AVG(100 * saldo_utilizado / cupo), 2) AS utilizacion_pct
+                      FROM ${var.catalogo}.${var.esquema}.tarjetas
+                      WHERE tipo_tarjeta = 'Crédito' GROUP BY marca ORDER BY marca
+            - id: "3e000000000000000000000000000005"
+              question: ["¿Cuál es el ticket promedio por canal?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT canal, ROUND(AVG(monto), 2) AS ticket_promedio
+                      FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta GROUP BY canal ORDER BY canal
+            - id: "3e000000000000000000000000000006"
+              question: ["¿Cuántas tarjetas hay por marca y tipo de tarjeta?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT marca, tipo_tarjeta, COUNT(*) AS num_tarjetas
+                      FROM ${var.catalogo}.${var.esquema}.tarjetas GROUP BY marca, tipo_tarjeta ORDER BY marca, tipo_tarjeta
+            - id: "3e000000000000000000000000000007"
+              question: ["¿Cuál fue el consumo total por mes?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT date_trunc('MONTH', fecha_transaccion) AS mes, ROUND(SUM(monto), 2) AS consumo
+                      FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta GROUP BY 1 ORDER BY 1
+            - id: "3e000000000000000000000000000008"
+              question: ["¿Qué país extranjero registra el mayor monto de transacciones?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT pais, ROUND(SUM(monto), 2) AS monto_total
+                      FROM ${var.catalogo}.${var.esquema}.transacciones_tarjeta
+                      WHERE pais <> 'Ecuador' GROUP BY pais ORDER BY monto_total DESC LIMIT 1
