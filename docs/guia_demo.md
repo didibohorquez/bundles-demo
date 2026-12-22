@@ -352,6 +352,13 @@ Hay dos formas de orquestar agentes, y conviene mostrar ambas.
   > *¿Qué provincia tiene la mayor cartera vencida y cuál es la tasa de fraude en tarjetas en el banco?*
 
   El supervisor consulta al agente de riesgo y al de tarjetas, y combina las respuestas.
+
+  Resultado verificado contra SQL directo. **Haz la misma pregunta al supervisor de dev y al de prod**: misma definición, distintos datos.
+
+  | | Dev (`bdg_dev`) | Prod (`bdg_aurum`) |
+  |---|---|---|
+  | Provincia con mayor cartera vencida | Guayas: USD 4.089.984,83 | Guayas: USD 37.966.274,15 |
+  | Tasa de fraude internacional | 2,04 % | 2,18 % |
 - **Mensaje:** los IDs de los subagentes cambian por ambiente. Por eso el pipeline **los resuelve en tiempo de despliegue**. Así el supervisor de prod siempre apunta a los agentes de prod.
 
 ### 7.2 Subagentes en Genie Agents (Beta)
