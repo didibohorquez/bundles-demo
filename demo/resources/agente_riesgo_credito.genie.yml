@@ -149,4 +149,13 @@ resources:
                       SELECT ROUND(100 * SUM(CASE WHEN c.estado = 'Vencido' THEN c.saldo_capital ELSE 0 END) / SUM(c.saldo_capital), 2) AS indice_morosidad_pct
                       FROM ${var.catalogo}.${var.esquema}.creditos c
                       JOIN ${var.catalogo}.${var.esquema}.clientes cl ON c.id_cliente = cl.id_cliente
-                      WHERE c.estado IN ('Vigente', 'Vencido') AND cl.segmento = 'Pymes'
+                      WHERE c.estado IN ('Vigente', 'Vencido') AND cl.segmento = 'Pymes'         
+            - id: "1e000000000000000000000000000009"
+              question: ["¿Cuántos créditos hipotecarios vencidos hay y cuál es su saldo?"]
+              answer:
+                - format: SQL
+                  content:
+                    - >-
+                      SELECT COUNT(*) AS num_creditos, ROUND(SUM(saldo_capital), 2) AS saldo_vencido
+                      FROM ${var.catalogo}.${var.esquema}.creditos
+                      WHERE producto = 'Hipotecario' AND estado = 'Vencido'
